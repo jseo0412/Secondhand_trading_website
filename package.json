@@ -1,0 +1,30 @@
+{
+  "name": "secondhand_trading_website",
+  "version": "1.0.0",
+  "description": "클라우드기반웹개발 프로젝트 - 중고거래 사이트",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/jseo0412/Secondhand_trading_website.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/jseo0412/Secondhand_trading_website/issues"
+  },
+  "homepage": "https://github.com/jseo0412/Secondhand_trading_website#readme",
+  "dependencies": {
+    "dotenv": "^18.0.10",
+    "ejs": "^7.0.2",
+    "express": "^5.3.0",
+    "mysql2": "^3.24.6"
+  },
+  "devDependencies": {
+    "nodemon": "^3.1.14"
+  }
+}
