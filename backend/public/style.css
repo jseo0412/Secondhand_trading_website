@@ -50,3 +50,7 @@ input::placeholder { color: #67717e; font-weight: 400; }
 .note, #message { margin: 12px 0 0; color: #54655d; font-size: 13px; }
 #message:empty { display: none; }
 #message[data-error="true"] { color: #9e3425; }
+
+.public-nav { width: min(330px, 100%); margin: 0 auto 12px; text-align: right; font-size: 13px; }
+.public-nav a { color: #365447; font-weight: 700; text-decoration: none; }
+.public-nav a:hover { text-decoration: underline; }

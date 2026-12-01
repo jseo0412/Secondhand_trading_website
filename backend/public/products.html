@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>상품 검색 | 중고거래</title>
+  <link rel="stylesheet" href="./products.css">
+  <script type="module" src="./products.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/">중고거래</a>
+    <a class="current-link" href="/products.html" aria-current="page">상품 둘러보기</a>
+  </header>
+  <main class="page">
+    <section class="intro">
+      <p class="eyebrow">동네에서 찾고, 안전하게 거래해요</p>
+      <h1>어떤 상품을 찾으세요?</h1>
+      <p>키워드와 조건을 선택해 등록된 상품을 찾아보세요.</p>
+    </section>
+
+    <form id="search-form" class="filters">
+      <label class="keyword-field">
+        <span>검색어</span>
+        <input name="q" type="search" maxlength="80" placeholder="상품명이나 설명 검색">
+      </label>
+      <label>
+        <span>카테고리</span>
+        <select name="category"><option value="">전체 카테고리</option></select>
+      </label>
+      <label>
+        <span>지역</span>
+        <input name="region" type="search" maxlength="80" placeholder="예: 강남구">
+      </label>
+      <label>
+        <span>최소 가격</span>
+        <input name="minPrice" type="number" min="0" max="999999999999" step="1000" placeholder="원">
+      </label>
+      <label>
+        <span>최대 가격</span>
+        <input name="maxPrice" type="number" min="0" max="999999999999" step="1000" placeholder="원">
+      </label>
+      <label>
+        <span>상품 상태</span>
+        <select name="condition">
+          <option value="all">전체</option>
+          <option value="new">새 상품</option>
+          <option value="like_new">거의 새것</option>
+          <option value="good">사용감 적음</option>
+          <option value="fair">사용감 있음</option>
+        </select>
+      </label>
+      <label>
+        <span>거래 상태</span>
+        <select name="status">
+          <option value="selling">판매 중</option>
+          <option value="reserved">예약 중</option>
+          <option value="sold">거래 완료</option>
+          <option value="all">전체</option>
+        </select>
+      </label>
+      <div class="filter-actions">
+        <button class="search-button" type="submit">검색</button>
+        <button class="reset-button" type="reset">초기화</button>
+      </div>
+    </form>
+
+    <section class="results" aria-labelledby="results-heading">
+      <div class="results-heading">
+        <h2 id="results-heading">상품 목록</h2>
+        <p id="result-count" aria-live="polite"></p>
+      </div>
+      <p id="message" role="status" aria-live="polite"></p>
+      <div id="product-list" class="product-grid"></div>
+    </section>
+  </main>
+</body>
+</html>

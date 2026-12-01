@@ -77,3 +77,20 @@ WHERE login_id = 'demo_user';
 - AWS 담당자가 EC2에서 RDS 연결을 확인하고, RDS 관리 계정으로 두 생성 SQL을 적용합니다. EC2 앱 전용 MySQL 계정에 위의 테이블별 권한을 부여합니다. 계정의 호스트 조건은 배포 환경에 맞게 설정합니다.
 - EC2의 `.env`에서 `DB_HOST`를 RDS 엔드포인트로, `DB_SSL_CA_FILE`을 [AWS RDS CA 번들](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/UsingWithRDS.SSL.html)의 로컬 경로로 설정합니다. 앱 전용 DB 계정 정보를 사용합니다.
 - EC2에서는 `npm ci`, `npm start`로 실행하고 EC2 내부에서 `GET /api/health`를 확인합니다. 외부 공개 시에는 HTTPS 프록시를 사용하고 회원가입·로그인 요청 빈도를 제한합니다. 운영 중에는 만료된 세션을 주기적으로 삭제합니다.
+
+
+## 상품 검색 및 카테고리 API (PER-02)
+
+상품 검색 화면은 public/products.html이며 로그인 화면에서 상품 둘러보기로 이동합니다. 검색 API는 다음 조건을 지원합니다.
+
+- q: 상품 제목·설명 키워드
+- category: 카테고리 ID
+- region: 거래 지역명
+- minPrice, maxPrice: 가격 범위
+- condition: new, like_new, good, fair
+- status: 기본값 selling; reserved, sold, all도 선택 가능
+- 한 번에 최신 상품 최대 60개를 반환합니다.
+
+RDS 관리자 계정으로 sql/003_products.sql을 적용하면 categories, products, product_images 테이블과 기본 카테고리가 생성됩니다. 로그인 앱과 같은 DB를 사용하며 products.seller_id는 users.id를 참조합니다. 상품 등록 코드는 상품 상태를 products.product_condition 컬럼에 저장해야 합니다.
+
+화면을 사용하기 전에 이 SQL을 RDS에 적용하세요. 앱 전용 DB 계정에는 최소한 categories, products, product_images에 대한 SELECT 권한이 필요합니다. 상품 등록·수정 기능을 연결할 때는 products 및 product_images에 필요한 쓰기 권한도 부여합니다.
