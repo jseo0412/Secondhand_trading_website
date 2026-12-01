@@ -89,6 +89,8 @@
           <label>카테고리<select name="category" required></select></label>
         </div>
         <label>거래 지역<input name="locationName" required maxlength="100" placeholder="예: 부산진구 가야동"></label>
+	<button id="verify-location" class="secondary" type="button">현재 위치로 동네 인증</button>
+	<p id="location-status" class="message" role="status"></p>
         <label>상품 설명<textarea name="description" rows="6" required maxlength="3000"></textarea></label>
         <fieldset>
           <legend>상품 사진</legend>
