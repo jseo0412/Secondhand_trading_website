@@ -3,36 +3,107 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>중고거래 · 로그인</title>
-  <link rel="stylesheet" href="./style.css">
-  <script type="module" src="./ui.js"></script>
+  <title>중고거래</title>
+  <link rel="stylesheet" href="/marketplace.css">
+  <script type="module" src="/marketplace-ui.js"></script>
 </head>
 <body>
-  <main class="shell">
-    <h1 class="brand">중고거래</h1>
-    <section class="card" aria-labelledby="title">
-      <nav class="tabs" aria-label="계정 메뉴">
-        <button type="button" id="login-tab" aria-pressed="true">로그인</button>
-        <button type="button" id="signup-tab" aria-pressed="false">회원가입</button>
+  <header class="site-header">
+    <div class="header-inner">
+      <a class="brand" href="/">중고거래</a>
+      <nav aria-label="주요 메뉴">
+        <a href="/nearby.html">주변 매물 지도</a>
+        <a id="trades-link" href="/trades.html" hidden>완료 거래</a>
+        <a id="admin-link" href="/admin.html" hidden>관리자</a>
+        <a id="login-link" href="/login.html">로그인</a>
+        <button id="logout" class="link-button" type="button" hidden>로그아웃</button>
       </nav>
-      <h2 id="title">로그인</h2>
-      <form id="account-form">
-        <label>아이디<input name="loginId" placeholder="아이디 입력" autocomplete="username" required minlength="4" maxlength="50"></label>
-        <label>비밀번호<input name="password" placeholder="비밀번호 입력" type="password" autocomplete="current-password" required maxlength="128"></label>
-        <label id="nickname-field" hidden>닉네임<input name="nickname" placeholder="닉네임 입력" autocomplete="nickname" disabled maxlength="30"></label>
-        <button class="primary" id="submit">로그인</button>
-      </form>
-      <div id="social">
-        <p class="divider">간편 로그인</p>
-        <div class="providers">
-          <a class="google" data-provider="google" href="/api/auth/social/google">Google</a>
-          <a class="kakao" data-provider="kakao" href="/api/auth/social/kakao">카카오</a>
-          <a class="naver" data-provider="naver" href="/api/auth/social/naver">네이버</a>
-        </div>
-        <p id="provider-note" class="note" hidden>회색 버튼은 연동 설정 후 사용할 수 있어요.</p>
+    </div>
+  </header>
+  <main>
+    <p id="page-message" class="message" role="status" hidden></p>
+    <section id="catalog" hidden>
+      <div class="page-title">
+        <h1>상품 목록</h1>
+        <a id="new-listing" class="primary" href="/?new=1">상품 등록</a>
       </div>
-      <button class="primary" id="logout" type="button" hidden>로그아웃</button>
-      <p id="message" role="status" aria-live="polite"></p>
+      <nav id="categories" class="categories" aria-label="상품 카테고리"></nav>
+      <p id="listing-status" class="message" role="status">상품을 불러오는 중이에요.</p>
+      <ul id="listings" class="listings"></ul>
+      <button id="more-listings" class="secondary more" type="button" hidden>상품 더 보기</button>
+    </section>
+    <section id="product-view" hidden>
+      <a class="back" href="/">← 상품 목록</a>
+      <div class="product">
+        <div>
+          <div id="product-photo" class="product-photo"></div>
+          <div id="product-thumbs" class="thumbs"></div>
+        </div>
+        <div>
+          <p id="product-meta" class="muted"></p>
+          <h1 id="product-name"></h1>
+          <p id="product-price" class="price"></p>
+          <p id="product-seller" class="muted"></p>
+          <p id="product-description" class="description"></p>
+          <a class="secondary" id="edit-link" href="/" hidden>상품 수정</a>
+          <details id="complete-trade" class="trade-control" hidden>
+            <summary>거래 완료 처리</summary>
+            <p class="muted">이 상품에 댓글을 남긴 회원 중 실제 구매자를 선택하세요.</p>
+            <form id="complete-trade-form">
+              <label for="trade-buyer">구매자</label>
+              <select id="trade-buyer" required disabled></select>
+              <button class="primary" type="submit" disabled>거래 완료</button>
+            </form>
+            <p id="complete-trade-status" class="message" role="status"></p>
+          </details>
+          <section class="reputation" aria-labelledby="reputation-title">
+            <h2 id="reputation-title">판매자 AI 평판 요약</h2>
+            <p id="reputation-status" class="message" role="status">리뷰 요약을 확인하는 중이에요.</p>
+            <div id="reputation-content" hidden></div>
+            <p class="muted">AI 요약은 거래 판단을 돕는 참고 정보이며, 거래 안전을 보장하지 않아요.</p>
+          </section>
+        </div>
+      </div>
+      <section class="comments" aria-labelledby="comment-heading">
+        <h2 id="comment-heading">댓글</h2>
+        <form id="comment-form" hidden>
+          <label class="sr-only" for="comment-text">댓글 내용</label>
+          <textarea id="comment-text" placeholder="상품에 대해 궁금한 점을 남겨 보세요." rows="3" maxlength="500" required></textarea>
+          <button class="primary" type="submit">댓글 등록</button>
+        </form>
+        <p id="comment-login" hidden><a id="comment-login-link" href="/login.html">로그인</a>하면 댓글을 남길 수 있어요.</p>
+        <p id="comment-status" class="message" role="status"></p>
+        <ul id="comments" class="comment-list"></ul>
+        <button id="more-comments" class="secondary more" type="button" hidden>이전 댓글 더 보기</button>
+      </section>
+    </section>
+    <section id="editor" class="editor" hidden>
+      <a class="back" id="editor-back" href="/">← 상품 목록</a>
+      <h1 id="editor-title">상품 등록</h1>
+      <form id="listing-form">
+        <label>상품명<input name="title" required maxlength="120"></label>
+        <div class="field-row">
+          <label>가격 (원)<input name="price" type="number" min="0" max="4294967295" step="1" required></label>
+          <label>카테고리<select name="category" required></select></label>
+        </div>
+        <label>상품 설명<textarea name="description" rows="6" required maxlength="3000"></textarea></label>
+        <fieldset>
+          <legend>상품 사진</legend>
+          <p class="muted" id="image-help">JPG, PNG, WebP · 한 장당 3MB 이하 · 최대 5장</p>
+          <input id="photos" type="file" multiple accept="image/jpeg,image/png,image/webp" aria-label="상품 사진 선택" aria-describedby="image-help">
+          <ul id="image-previews" class="image-previews"></ul>
+        </fieldset>
+        <details>
+          <summary>지도에 공개할 위치 추가</summary>
+          <p class="muted">동네 중심처럼 공개 가능한 위치만 입력하세요.</p>
+          <div class="field-row">
+            <label>위도<input name="latitude" type="number" min="-90" max="90" step="any"></label>
+            <label>경도<input name="longitude" type="number" min="-180" max="180" step="any"></label>
+          </div>
+        </details>
+        <p id="editor-status" class="message" role="status"></p>
+        <div><button class="primary" type="submit" id="save-listing">상품 등록</button></div>
+      </form>
     </section>
   </main>
 </body>

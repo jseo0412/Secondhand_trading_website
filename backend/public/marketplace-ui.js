@@ -1,0 +1,331 @@
+import { api, writeHeaders } from './site-api.js';
+import { trackProductCreated, trackProductDetail } from './analytics.js';
+import { mountTradeCompletion, showSellerReputation } from './product-extras.js';
+
+const el = (id) => document.getElementById(id);
+const params = new URLSearchParams(location.search);
+const won = new Intl.NumberFormat('ko-KR');
+const statusLabel = { FOR_SALE: '판매중', RESERVED: '예약중', SOLD: '판매완료' };
+const pictureTypes = new Set(['image/jpeg', 'image/png', 'image/webp']);
+const priceText = (price) => won.format(price) + '원';
+const productLink = (id) => '/?product=' + encodeURIComponent(id);
+const loginLink = (next) => '/login.html?next=' + encodeURIComponent(next);
+
+function block(id, text) {
+  el(id).textContent = text;
+  el(id).hidden = false;
+}
+
+function imageElement(url, alt) {
+  const image = document.createElement('img');
+  image.alt = alt;
+  try {
+    const source = new URL(url, location.origin);
+    if (source.origin === location.origin || ['https:', 'blob:'].includes(source.protocol)) image.src = source.href;
+  } catch {}
+  return image;
+}
+
+function categoryPath(category) {
+  return category ? '/?category=' + encodeURIComponent(category) : '/';
+}
+
+function appendText(element, tag, text, className) {
+  const child = document.createElement(tag);
+  child.textContent = text;
+  if (className) child.className = className;
+  element.append(child);
+  return child;
+}
+
+async function openCatalog(viewer) {
+  const category = params.get('category') ?? '';
+  el('catalog').hidden = false;
+  el('new-listing').href = viewer ? '/?new=1' : loginLink('/?new=1');
+  const { items: categories } = await api('/api/categories').catch(() => {
+    block('page-message', '카테고리를 불러오지 못했어요. 상품 목록에서 계속 둘러볼 수 있어요.');
+    return { items: [] };
+  });
+  const menu = el('categories');
+  for (const name of new Set(['', ...categories, category])) {
+    const link = appendText(menu, 'a', name || '전체');
+    link.href = categoryPath(name);
+    if (name === category) link.setAttribute('aria-current', 'true');
+  }
+
+  let nextBefore;
+  const more = el('more-listings');
+  const listingStatus = el('listing-status');
+  async function loadPage() {
+    more.disabled = true;
+    try {
+      const query = new URLSearchParams();
+      if (category) query.set('category', category);
+      if (nextBefore) query.set('before', nextBefore);
+      const { items, nextBefore: next } = await api('/api/products?' + query);
+      const cards = el('listings');
+      for (const item of items) {
+        const li = document.createElement('li');
+        const card = document.createElement('a');
+        card.className = 'listing-card';
+        card.href = productLink(item.productId);
+        const media = appendText(card, 'div', '', 'listing-media');
+        if (item.thumbnail) {
+          const image = imageElement(item.thumbnail, '');
+          image.loading = 'lazy';
+          image.addEventListener('error', () => { media.textContent = '사진 없음'; }, { once: true });
+          media.append(image);
+        } else {
+          media.textContent = '사진 없음';
+        }
+        const copy = appendText(card, 'div', '', 'listing-copy');
+        appendText(copy, 'strong', item.title);
+        appendText(copy, 'span', priceText(item.price));
+        appendText(copy, 'small', [item.category, statusLabel[item.status]].filter(Boolean).join(' · '));
+        li.append(card);
+        cards.append(li);
+      }
+      nextBefore = next;
+      more.hidden = !next;
+      listingStatus.textContent = cards.childElementCount ? '' : '이 카테고리에 아직 등록된 상품이 없어요.';
+    } catch (error) {
+      listingStatus.textContent = error.message;
+    } finally {
+      more.disabled = false;
+    }
+  }
+  more.addEventListener('click', loadPage);
+  await loadPage();
+}
+
+function renderPhotos(pictures, title) {
+  const photo = el('product-photo');
+  const gallery = el('product-thumbs');
+  if (!pictures.length) { photo.textContent = '사진 없음'; return; }
+  function show(index) {
+    const image = imageElement(pictures[index].url, title + ' 사진 ' + (index + 1));
+    image.addEventListener('error', () => { photo.textContent = '사진을 불러올 수 없어요.'; }, { once: true });
+    photo.replaceChildren(image);
+    for (const [position, button] of [...gallery.children].entries()) {
+      button.setAttribute('aria-pressed', String(position === index));
+    }
+  }
+  if (pictures.length > 1) {
+    for (const [index, picture] of pictures.entries()) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.setAttribute('aria-label', '사진 ' + (index + 1) + ' 보기');
+      button.append(imageElement(picture.url, ''));
+      button.addEventListener('click', () => show(index));
+      gallery.append(button);
+    }
+  }
+  show(0);
+}
+
+async function openComments(id, viewer) {
+  const form = el('comment-form');
+  const list = el('comments');
+  const status = el('comment-status');
+  const more = el('more-comments');
+  const endpoint = '/api/products/' + encodeURIComponent(id) + '/comments';
+  form.hidden = !viewer;
+  el('comment-login').hidden = Boolean(viewer);
+  el('comment-login-link').href = loginLink(productLink(id));
+  let nextBefore;
+  let version = 0;
+
+  async function load(older = false, success = '') {
+    const request = ++version;
+    const query = older ? '?before=' + encodeURIComponent(nextBefore) : '';
+    more.disabled = true;
+    try {
+      const { items, nextBefore: next } = await api(endpoint + query);
+      if (request !== version) return;
+      if (!older) list.replaceChildren();
+      for (const comment of items) {
+        const row = document.createElement('li');
+        appendText(row, 'strong', comment.nickname);
+        const date = new Date(comment.createdAt);
+        if (!Number.isNaN(date.getTime())) {
+          const time = appendText(row, 'time', date.toLocaleString('ko-KR'), 'muted');
+          time.dateTime = date.toISOString();
+        }
+        appendText(row, 'p', comment.content);
+        list.append(row);
+      }
+      nextBefore = next;
+      more.hidden = !next;
+      status.textContent = success || (list.childElementCount ? '' : '아직 댓글이 없어요.');
+    } catch (error) {
+      if (request === version) status.textContent = error.message;
+    } finally {
+      if (request === version) more.disabled = false;
+    }
+  }
+
+  more.addEventListener('click', () => load(true));
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const button = form.querySelector('button');
+    const input = el('comment-text');
+    button.disabled = true;
+    try {
+      await api(endpoint, {
+        method: 'POST',
+        headers: { ...writeHeaders, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ content: input.value }),
+      });
+      form.reset();
+      await load(false, '댓글을 등록했어요.');
+    } catch (error) {
+      status.textContent = error.message;
+    } finally {
+      button.disabled = false;
+    }
+  });
+  await load();
+}
+
+async function openProduct(id, viewer) {
+  const item = await api('/api/products/' + encodeURIComponent(id));
+  trackProductDetail(item.productId);
+  el('product-view').hidden = false;
+  document.title = item.title + ' · 중고거래';
+  el('product-name').textContent = item.title;
+  el('product-meta').textContent = [item.category, statusLabel[item.status]].filter(Boolean).join(' · ');
+  el('product-price').textContent = priceText(item.price);
+  el('product-seller').textContent = '판매자 ' + item.sellerName;
+  el('product-description').textContent = item.description;
+  renderPhotos(item.images, item.title);
+  if (viewer?.id === item.sellerId) {
+    el('edit-link').href = '/?edit=' + encodeURIComponent(id);
+    el('edit-link').hidden = false;
+    if (item.status !== 'SOLD') mountTradeCompletion(id);
+  }
+  showSellerReputation(item.sellerId, Boolean(viewer));
+  await openComments(id, viewer);
+}
+
+async function openEditor(id, viewer) {
+  if (!viewer) {
+    location.replace(loginLink(location.pathname + location.search));
+    return;
+  }
+  const endpoint = '/api/products' + (id ? '/' + encodeURIComponent(id) : '');
+  const [categories, item] = await Promise.all([api('/api/categories'), id ? api(endpoint) : null]);
+  if (item && viewer.id !== item.sellerId) throw new Error('작성자만 상품을 수정할 수 있어요.');
+  const form = el('listing-form');
+  const input = (name) => form.elements.namedItem(name);
+  const status = el('editor-status');
+  const button = el('save-listing');
+  const selection = el('photos');
+  let stored = item?.images ?? [];
+  let newImages = [];
+
+  const select = input('category');
+  const placeholder = appendText(select, 'option', '카테고리 선택');
+  placeholder.value = '';
+  for (const category of new Set([...categories.items, item?.category].filter(Boolean))) {
+    appendText(select, 'option', category).value = category;
+  }
+  if (item) {
+    el('editor-title').textContent = button.textContent = '상품 수정';
+    el('editor-back').href = productLink(id);
+    el('editor-back').textContent = '← 상품 상세';
+    for (const field of ['title', 'price', 'category', 'description', 'latitude', 'longitude']) {
+      input(field).value = item[field] ?? '';
+    }
+    if (item.latitude != null) form.querySelector('details').open = true;
+  }
+
+  function renderPreviews() {
+    const previews = el('image-previews');
+    previews.replaceChildren();
+    for (const [index, picture] of [...stored, ...newImages].entries()) {
+      const entry = document.createElement('li');
+      const remove = appendText(entry, 'button', '사진 빼기', 'secondary');
+      remove.type = 'button';
+      remove.setAttribute('aria-label', (index + 1) + '번 사진 빼기');
+      remove.addEventListener('click', () => {
+        if (picture.file) {
+          URL.revokeObjectURL(picture.url);
+          newImages = newImages.filter((image) => image !== picture);
+        } else {
+          stored = stored.filter((image) => image !== picture);
+        }
+        renderPreviews();
+        selection.focus();
+      });
+      entry.prepend(imageElement(picture.url, (index + 1) + '번 사진 미리보기'));
+      previews.append(entry);
+    }
+  }
+  renderPreviews();
+
+  selection.addEventListener('change', () => {
+    const files = [...selection.files];
+    selection.value = '';
+    if (files.some((file) => !pictureTypes.has(file.type) || file.size > 3 * 1024 * 1024) ||
+        stored.length + newImages.length + files.length > 5) {
+      status.textContent = '사진은 JPG, PNG, WebP만 가능하며 한 장당 3MB, 최대 5장이에요.';
+      return;
+    }
+    newImages.push(...files.map((file) => ({ file, url: URL.createObjectURL(file) })));
+    status.textContent = '';
+    renderPreviews();
+  });
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const latitude = input('latitude').value;
+    const longitude = input('longitude').value;
+    if (Boolean(latitude) !== Boolean(longitude)) {
+      status.textContent = '지도에 표시하려면 위도와 경도를 모두 입력해 주세요.';
+      return;
+    }
+    const payload = new FormData();
+    payload.set('listing', JSON.stringify({
+      title: input('title').value,
+      price: input('price').valueAsNumber,
+      category: select.value,
+      description: input('description').value,
+      latitude: latitude === '' ? null : Number(latitude),
+      longitude: longitude === '' ? null : Number(longitude),
+      keptImageIds: stored.map((image) => image.id),
+    }));
+    for (const { file } of newImages) payload.append('images', file);
+    button.disabled = true;
+    status.textContent = '저장하는 중이에요.';
+    try {
+      const saved = await api(endpoint, { method: id ? 'PATCH' : 'POST', headers: writeHeaders, body: payload });
+      if (!id) await trackProductCreated(saved.productId);
+      location.assign(productLink(saved.productId));
+    } catch (error) {
+      status.textContent = error.message;
+      button.disabled = false;
+    }
+  });
+  el('editor').hidden = false;
+}
+
+el('logout').addEventListener('click', async () => {
+  try {
+    await api('/api/auth/logout', { method: 'POST' });
+    location.assign('/');
+  } catch (error) {
+    block('page-message', error.message);
+  }
+});
+
+async function initialize() {
+  const viewer = await api('/api/me').catch(() => null);
+  el('login-link').hidden = Boolean(viewer);
+  el('logout').hidden = !viewer;
+  el('trades-link').hidden = !viewer;
+  el('admin-link').hidden = viewer?.role !== 'ADMIN';
+  if (params.has('edit') || params.has('new')) return openEditor(params.get('edit'), viewer);
+  if (params.has('product')) return openProduct(params.get('product'), viewer);
+  return openCatalog(viewer);
+}
+
+initialize().catch((error) => block('page-message', error.message));

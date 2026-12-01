@@ -67,8 +67,8 @@ form.addEventListener('submit', async (event) => {
       password.focus();
       showMessage('회원가입이 완료됐어요. 비밀번호를 입력해 로그인해 주세요.');
     } else {
-      showAccount(user);
-      showMessage();
+      const next = new URLSearchParams(location.search).get('next');
+      location.assign(next?.startsWith('/?') ? next : '/');
     }
   } catch (error) {
     showMessage(error.message, true);

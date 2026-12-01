@@ -42,7 +42,7 @@ WHERE login_id = 'demo_user';
 
 ## 로그인 화면 및 소셜 로그인 (SIR-01)
 
-서버 실행 후 브라우저에서 `http://localhost:3000/`을 열면 로그인·회원가입 화면을 볼 수 있습니다. 가입 후 일반 로그인, 로그인 유지, 로그아웃을 테스트합니다.
+서버 실행 후 브라우저에서 `http://localhost:3000/`의 상단 **로그인**을 누르면 로그인·회원가입 화면을 볼 수 있습니다. 직접 열려면 `/login.html`로 이동합니다. 가입 후 일반 로그인, 로그인 유지, 로그아웃을 테스트합니다.
 
 - `POST /api/auth/login`은 `loginId`, `password`를 받아 세션 쿠키를 발급합니다.
 - `GET /api/me`는 로그인한 회원 정보를 반환합니다. `POST /api/auth/logout`은 서버 세션을 삭제합니다.
@@ -57,6 +57,48 @@ WHERE login_id = 'demo_user';
 | 네이버 | `NAVER_CLIENT_ID`, `NAVER_CLIENT_SECRET` | `http://localhost:3000/api/auth/social/naver/callback` |
 
 발급받은 값은 서버의 `.env`에 입력합니다. 개발 상태인 앱은 콘솔에서 테스트 계정을 허용해야 할 수 있습니다. [Google 설정](https://developers.google.com/identity/protocols/oauth2/web-server) · [카카오 설정](https://developers.kakao.com/docs/ko/kakaologin/rest-api) · [네이버 설정](https://developers.naver.com/docs/login/devguide)
+
+## 주변 매물 지도 (SIR-02)
+
+1. 회원 테이블이 있는 개발 DB에 `sql/003_products_map.sql`을 적용합니다. 이미 팀에서 `products` 테이블을 쓰고 있다면 기존 스키마와 비교한 뒤 공개 좌표와 지도 조회 컬럼을 통합합니다.
+2. 앱 전용 DB 계정에 `GRANT SELECT ON cloud_market.products TO ...`로 조회 권한을 부여합니다. 테스트할 때는 판매자 회원 ID와 공개할 동네 중심 좌표가 들어 있는 상품을 사용합니다. 지도에 등록할 좌표는 공개 가능한 동네 위치로 정하며, 상세 주소나 사용자 GPS를 상품 위치로 저장하지 않습니다.
+3. 카카오디벨로퍼스에서 **카카오맵 사용 설정**을 켜고, **JavaScript 키의 JavaScript SDK 도메인**에 테스트할 웹사이트 주소를 등록합니다. 서버의 `.env`에 `KAKAO_MAP_JS_KEY`를 추가하고 재시작합니다. [카카오 지도 Web API 가이드](https://apis.map.kakao.com/web/guide/)
+4. `/nearby.html`을 열고 **내 위치로 찾기**를 누릅니다. 브라우저가 위치 권한을 받으면 파란 점을 표시하고, 해당 위치 주변 매물을 조회합니다. 가격 마커나 목록의 매물을 선택하면 지도 위에서 요약 정보를 볼 수 있습니다. 위치 권한을 사용할 수 없으면 지도를 이동한 뒤 **이 지역에서 찾기**를 누릅니다.
+
+브라우저 위치 기능은 배포 사이트의 HTTPS 또는 로컬 테스트의 localhost 환경에서 사용합니다. 기본 검색 반경은 3km입니다. 메인 화면 상단의 **주변 매물 지도** 링크로도 열 수 있습니다.
+
+## 메인 화면, 상품 등록·수정, 댓글 (SFR-01 · PER-01 · SFR-02)
+
+1. 새 DB에서는 `sql/001_users.sql`부터 `sql/004_product_images_comments.sql`까지 번호 순으로 적용합니다. 로그인용 DB에 001·002를 이미 적용했다면 003과 004만 확인하면 됩니다.
+2. 상품 테이블은 팀에서 공유한 `products(product_id, seller_id, title, description, price, category, status, created_at, updated_at, latitude, longitude)`를 사용합니다. 기본 거래 상태는 `FOR_SALE`입니다. 기존 RDS에 같은 이름의 테이블이 있으면 적용 전에 `SHOW CREATE TABLE products;`와 `SHOW CREATE TABLE product_images;`로 구조를 확인합니다. 이전 지도 초안의 `id`, `public_latitude`, `ON_SALE` 구조가 이미 있으면 기존 데이터를 보존하며 마이그레이션해야 합니다. `CREATE TABLE IF NOT EXISTS`로 기존 구조가 바뀌지는 않습니다.
+3. DB 관리 계정으로 앱 전용 계정에 테이블별 권한을 추가합니다. `products`는 `SELECT, INSERT, UPDATE`, `product_images`는 `SELECT, INSERT, UPDATE, DELETE`, `product_comments`는 `SELECT, INSERT` 권한이 필요합니다.
+4. `backend`에서 `npm ci` 후 서버를 실행합니다. 메인에서 카테고리를 골라 상품을 확인하고, 로그인한 뒤 **상품 등록**에서 사진을 여러 장 첨부합니다. 작성자 계정에서는 상세 화면에서 **상품 수정**을 사용할 수 있습니다. 다른 계정으로 로그인해 상세 화면 하단에서 댓글을 남길 수 있습니다.
+
+상품 사진은 JPG, PNG, WebP를 1장당 3MB 이하, 최대 5장 받습니다. 서버에서 WebP로 변환해 EXIF 정보를 제거하고 `product_images`에 이미지 주소와 함께 저장합니다. 역방향 프록시에서 전체 요청 크기가 작게 제한돼 업로드가 실패하면 이미지 업로드에 필요한 요청 크기 한도도 확인합니다.
+
+## 완료 거래와 상호 리뷰 (SFR-03)
+
+1. 001~004를 준비한 DB에 `sql/005_trades_reviews_reputation.sql`을 적용합니다.
+2. 앱 전용 DB 계정에 `trades`, `reviews`는 `SELECT, INSERT`, `reputation_analyses`는 `SELECT, INSERT, UPDATE` 권한을 추가합니다. 판매 완료 처리에는 `products`에 이미 부여한 `UPDATE`, 구매자 후보 조회에는 `product_comments`의 `SELECT`가 필요합니다.
+3. 구매자 계정으로 상품에 댓글을 남기고, 판매자 계정의 상품 상세에서 **거래 완료 처리**로 실제 구매자를 선택합니다. 한 상품의 완료 거래는 한 건입니다. 팀원이 기존 거래 기능과 합칠 때도 `trades`의 구매자·판매자 기록 생성과 상품의 `SOLD` 변경을 같은 트랜잭션으로 유지합니다.
+4. 두 계정에서 상단 **완료 거래**를 열고 각각 상대에게 1~5점과 리뷰를 남깁니다. 자기 평가, 참여하지 않은 거래의 리뷰, 같은 거래의 중복 리뷰는 서버에서 제한합니다.
+
+## Gemini 판매자 AI 평판 요약 (SFR-09)
+
+1. [Google AI Studio](https://aistudio.google.com/apikey)에서 팀 프로젝트의 API 키를 만듭니다. `gemini-3.1-flash-lite` 텍스트 모델이 무료 플랜에서 가능한지 [가격표](https://ai.google.dev/gemini-api/docs/pricing#gemini-3.1-flash-lite)와 [프로젝트 한도](https://ai.google.dev/gemini-api/docs/rate-limits)에서 확인합니다. 무료 플랜을 사용하려면 결제를 연결하지 않은 무료 프로젝트의 키를 사용합니다.
+2. 서버 `.env`에 `GEMINI_API_KEY`를 설정하고 재시작합니다. 기본 모델은 `gemini-3.1-flash-lite`입니다.
+3. 구매자로부터 받은 리뷰가 3개 이상인 판매자의 상품 상세를 열어 확인합니다. 분석 대상은 최근 20개이며, 같은 리뷰의 결과는 DB에서 재사용합니다. 리뷰가 달라지면 로그인한 사용자의 다음 상세 조회에서 갱신합니다.
+
+무료 플랜에 전송한 입력은 제품 개선에 활용될 수 있습니다. 이 프로젝트는 원문, 닉네임, 연락처, 사용자 ID를 Gemini에 보내지 않습니다. 서버에서 정해진 평가 항목을 추출하고 별점·항목·일회용 리뷰 순번만 사용합니다. 정해진 표현으로 확인하기 어려운 평가는 요약에 나타나지 않을 수 있습니다. 공개되는 근거 리뷰는 별점·날짜·평가 항목으로 구성되며 원문은 완료 거래의 당사자에게만 표시됩니다.
+
+## GA4 연동 (SIR-03)
+
+1. [Google Analytics 속성과 웹 데이터 스트림](https://support.google.com/analytics/answer/14183469?hl=ko)을 만든 뒤 측정 ID(`G-...`)를 복사합니다. GA4는 프런트엔드에서 직접 수집하므로 Google 로그인 키가 필요하지 않습니다.
+2. 웹 스트림에서 **향상된 측정**을 끕니다. 코드가 쿼리 문자열과 검색 내용이 없는 주소로 페이지 조회를 직접 보내므로, 자동 페이지 조회와 사이트 검색 이벤트를 함께 켜면 중복이나 원하지 않는 검색어 수집이 생길 수 있습니다. [수동 페이지 조회 안내](https://developers.google.com/analytics/devguides/collection/ga4/views)
+3. 서버 `.env`에 `GA4_MEASUREMENT_ID`와 GA4 보고서 화면에서 복사한 `GA4_REPORT_URL`(`https://analytics.google.com/...`)을 입력하고 재시작합니다. `ADMIN` 권한 계정으로 로그인하면 상단 **관리자 → GA4 보고서 열기**가 표시됩니다. Google 보고서 자체를 보려면 해당 GA4 속성에도 접근 권한이 있어야 합니다.
+4. Google Analytics의 실시간 보고서나 [DebugView](https://support.google.com/analytics/answer/7201382?hl=ko)에서 페이지 조회(`page_view`), 상품 상세 조회(`view_item`), 상품 등록 완료(`product_listing_created`)를 확인합니다.
+
+팀의 검색·찜 기능이 추가되면 `public/analytics.js`의 `trackProductSearch(결과수)`와 `trackWishlistAdded(String(상품번호))`를 각각 검색 결과 표시와 찜 추가가 성공한 지점에서 호출합니다. 전송 이벤트는 `product_search`, `add_to_wishlist`입니다. 실제 검색어, 사용자 정보, 리뷰·댓글 내용은 이벤트 매개변수로 사용하지 않습니다.
 
 ## EC2와 RDS에서 팀원 테스트
 

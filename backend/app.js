@@ -3,6 +3,11 @@ import { promisify } from 'node:util';
 import { fileURLToPath } from 'node:url';
 import express from 'express';
 import { mountAuth } from './auth.js';
+import { mountNearby } from './nearby.js';
+import { mountMarketplace } from './marketplace.js';
+import { mountTrades } from './trades.js';
+import { mountReputation } from './reputation.js';
+import { mountAnalytics } from './analytics.js';
 
 const deriveKey = promisify(scrypt);
 const scryptCost = 32768;
@@ -37,9 +42,14 @@ async function verifyPassword(password, hash) {
 export function createApp(db, authOptions = {}) {
   const app = express();
   app.disable('x-powered-by');
-  app.use(express.json({ limit: '4kb' }));
+  app.use(express.json({ limit: '8kb' }));
   app.use(express.static(fileURLToPath(new URL('./public/', import.meta.url))));
   mountAuth(app, db, { ...authOptions, verifyPassword });
+  mountNearby(app, db, { kakaoMapKey: authOptions.kakaoMapKey });
+  mountMarketplace(app, db);
+  mountTrades(app, db);
+  mountReputation(app, db, authOptions.reputation);
+  mountAnalytics(app, db, authOptions.analytics);
 
   app.get('/api/health', async (_req, res) => {
     try {

@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>주변 매물 지도 · 중고거래</title>
+  <link rel="stylesheet" href="./nearby.css">
+  <script type="module" src="./nearby-ui.js"></script>
+  <script type="module" src="/analytics.js"></script>
+</head>
+<body>
+  <header><a href="/">중고거래</a></header>
+  <main>
+    <h1>주변 매물 지도</h1>
+    <div class="controls">
+      <button id="locate" type="button" class="primary">내 위치로 찾기</button>
+      <button id="search-area" type="button" disabled>이 지역에서 찾기</button>
+      <label>검색 반경
+        <select id="radius">
+          <option value="1">1km</option>
+          <option value="3" selected>3km</option>
+          <option value="5">5km</option>
+          <option value="10">10km</option>
+        </select>
+      </label>
+    </div>
+    <p id="notice" role="status" hidden></p>
+    <div class="layout">
+      <section class="map-panel" aria-label="매물 지도">
+        <div id="map" aria-label="지도를 이동하거나 확대해 주변 매물을 확인할 수 있습니다."></div>
+        <p id="map-status" class="map-status" role="status">지도를 불러오는 중이에요.</p>
+        <aside id="selected" class="selected" aria-labelledby="selected-title" hidden>
+          <button id="close-selected" type="button" aria-label="매물 요약 닫기">×</button>
+          <h2 id="selected-title"></h2>
+          <strong id="selected-price"></strong>
+          <p id="selected-meta"></p>
+          <details id="selected-description">
+            <summary>매물 정보 보기</summary>
+            <p id="selected-summary"></p>
+          </details>
+          <a id="selected-link" class="detail-link" href="/">상품 상세 보기</a>
+        </aside>
+      </section>
+      <section class="results" aria-labelledby="results-title">
+        <h2 id="results-title">매물 목록</h2>
+        <p id="result-status" role="status">매물을 불러오는 중이에요.</p>
+        <ol id="items"></ol>
+      </section>
+    </div>
+  </main>
+</body>
+</html>

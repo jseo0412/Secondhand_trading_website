@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>완료 거래 · 중고거래</title>
+  <link rel="stylesheet" href="/marketplace.css">
+  <script type="module" src="/trades-ui.js"></script>
+  <script type="module" src="/analytics.js"></script>
+</head>
+<body>
+  <header class="site-header"><div class="header-inner"><a class="brand" href="/">중고거래</a></div></header>
+  <main class="editor">
+    <h1>완료 거래</h1>
+    <p id="trades-status" class="message" role="status">거래 내역을 불러오는 중이에요.</p>
+    <a id="trades-login" href="/login.html" hidden>로그인</a>
+    <ul id="trades" class="trade-list"></ul>
+    <button id="more-trades" class="secondary" type="button" hidden>이전 거래 더 보기</button>
+  </main>
+  <template id="trade-row">
+    <li class="comments trade-card">
+      <a class="trade-product" href="/"></a>
+      <p class="muted trade-partner"></p>
+      <p class="my-review"></p>
+      <p class="received-review"></p>
+      <details class="review-editor">
+        <summary>리뷰 작성</summary>
+        <form>
+          <label>별점
+            <select name="rating" required>
+              <option value="">별점 선택</option>
+              <option value="5">★★★★★ 5점</option>
+              <option value="4">★★★★ 4점</option>
+              <option value="3">★★★ 3점</option>
+              <option value="2">★★ 2점</option>
+              <option value="1">★ 1점</option>
+            </select>
+          </label>
+          <label>리뷰 내용<textarea name="content" rows="4" maxlength="1000" required></textarea></label>
+          <p class="muted">리뷰 원문은 거래 당사자만 볼 수 있어요. 판매자 평판에는 별점과 평가 항목만 사용해요.</p>
+          <button class="primary" type="submit">리뷰 등록</button>
+        </form>
+      </details>
+      <p class="trade-message message" role="status"></p>
+    </li>
+  </template>
+</body>
+</html>

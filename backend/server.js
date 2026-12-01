@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import mysql from 'mysql2/promise';
 import { createApp } from './app.js';
 import { configureProviders } from './social.js';
+import { createGeminiAnalyzer } from './reputation.js';
 
 const {
   HOST = '127.0.0.1', PORT = '3000', DB_HOST = '127.0.0.1', DB_PORT = '3306',
@@ -32,9 +33,13 @@ const pool = mysql.createPool({
 });
 
 const publicUrl = new URL(process.env.APP_ORIGIN || 'http://localhost:3000');
+const geminiModel = process.env.GEMINI_MODEL?.trim() || 'gemini-3.1-flash-lite';
 const server = createApp(pool, {
   providers: configureProviders(process.env, publicUrl.origin),
   secureCookies: publicUrl.protocol === 'https:',
+  kakaoMapKey: process.env.KAKAO_MAP_JS_KEY?.trim(),
+  reputation: { analyze: createGeminiAnalyzer(process.env.GEMINI_API_KEY, geminiModel), model: geminiModel },
+  analytics: { measurementId: process.env.GA4_MEASUREMENT_ID, reportUrl: process.env.GA4_REPORT_URL },
 }).listen(Number(PORT), HOST, () => {
   console.log(`Cloud Market API listening at http://${HOST}:${PORT}`);
 });
