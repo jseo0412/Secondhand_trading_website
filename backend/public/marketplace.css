@@ -15,6 +15,8 @@ button:disabled { opacity: .6; }
 .header-inner .brand { color: #313d35; font-size: 20px; font-weight: 800; letter-spacing: -.07em; }
 .header-inner nav, .link-button { font-size: 13px; color: #43534a; }
 .link-button { padding: 0; border: 0; background: transparent; }
+#chats-link { white-space: nowrap; }
+.chat-unread-badge { display: inline-block; width: 8px; height: 8px; margin: 0 0 7px 4px; border-radius: 50%; background: #d92828; box-shadow: 0 0 0 2px #fff; vertical-align: middle; }
 main { padding-block: 26px 48px; }
 h1 { margin: 0; font-size: clamp(23px, 5vw, 29px); line-height: 1.3; }
 h2 { font-size: 19px; }

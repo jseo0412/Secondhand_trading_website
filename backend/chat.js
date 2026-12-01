@@ -75,6 +75,22 @@ export function mountChat(app, db) {
     return res.json({ items, nextBefore: rows.length > 30 ? items.at(-1).id : null });
   });
 
+  app.get('/api/chats/unread-status', read, async (req, res) => {
+    const me = String(req.member.id);
+    const [[row]] = await db.execute(
+      `SELECT EXISTS (
+         SELECT 1 FROM chat_rooms r
+         JOIN chat_messages m ON m.room_id = r.id
+         LEFT JOIN chat_room_reads rr ON rr.room_id = r.id AND rr.user_id = ?
+         WHERE (r.buyer_id = ? OR r.seller_id = ?)
+           AND m.sender_id <> ?
+           AND m.id > COALESCE(rr.last_read_message_id, 0)
+       ) AS has_unread`,
+      [me, me, me, me],
+    );
+    return res.json({ hasUnread: Number(row.has_unread) === 1 });
+  });
+
   app.get('/api/chats/:id', read, async (req, res) => {
     const id = req.params.id;
     const me = String(req.member.id);
@@ -102,6 +118,29 @@ export function mountChat(app, db) {
       content: row.content, createdAt: row.created_at,
     }));
     return res.json({ items, hasMore: rows.length > 50 });
+  });
+
+  app.post('/api/chats/:id/read', write, async (req, res) => {
+    const roomId = req.params.id;
+    const lastReadMessageId = req.body?.lastReadMessageId;
+    if (!isId(roomId) || !isId(lastReadMessageId)) return missingRoom(res);
+    const me = String(req.member.id);
+    const [[message]] = await db.execute(
+      'SELECT id FROM chat_messages WHERE room_id = ? AND id = ?',
+      [roomId, lastReadMessageId],
+    );
+    if (!message) return missingRoom(res);
+    const [[room]] = await db.execute(membershipSql, [roomId, me, me]);
+    if (!room) return missingRoom(res);
+    await db.execute(
+      `INSERT INTO chat_room_reads (room_id, user_id, last_read_message_id)
+       VALUES (?, ?, ?)
+       ON DUPLICATE KEY UPDATE
+         last_read_message_id = GREATEST(last_read_message_id, VALUES(last_read_message_id)),
+         updated_at = CURRENT_TIMESTAMP`,
+      [roomId, me, lastReadMessageId],
+    );
+    return res.status(204).end();
   });
 
   app.post('/api/chats/:id/messages', write, async (req, res) => {

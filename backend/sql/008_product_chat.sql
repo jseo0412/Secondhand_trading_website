@@ -25,3 +25,14 @@ CREATE TABLE IF NOT EXISTS chat_messages (
     FOREIGN KEY (room_id) REFERENCES chat_rooms(id),
     FOREIGN KEY (sender_id) REFERENCES users(id)
 ) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS chat_room_reads (
+    room_id BIGINT UNSIGNED NOT NULL,
+    user_id BIGINT UNSIGNED NOT NULL,
+    last_read_message_id BIGINT UNSIGNED NOT NULL DEFAULT 0,
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (room_id, user_id),
+    KEY idx_chat_reads_user (user_id, room_id),
+    FOREIGN KEY (room_id) REFERENCES chat_rooms(id),
+    FOREIGN KEY (user_id) REFERENCES users(id)
+) ENGINE=InnoDB;

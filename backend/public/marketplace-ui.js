@@ -558,6 +558,25 @@ async function initialize() {
   el('chats-link').hidden = !viewer;
   el('mypage-link').hidden = !viewer;
   el('admin-link').hidden = viewer?.role !== 'ADMIN';
+  if (viewer) {
+    const badge = el('chat-unread-badge');
+    let checkingUnread = false;
+    const refreshUnread = async () => {
+      if (document.hidden || checkingUnread) return;
+      checkingUnread = true;
+      try {
+        const { hasUnread } = await api('/api/chats/unread-status');
+        badge.hidden = !hasUnread;
+      } catch { /* Keep the last known badge state if a refresh temporarily fails. */ }
+      finally { checkingUnread = false; }
+    };
+    refreshUnread();
+    window.setInterval(refreshUnread, 3000);
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) refreshUnread();
+    });
+    window.addEventListener('focus', refreshUnread);
+  }
   if (params.has('edit') || params.has('new')) return openEditor(params.get('edit'), viewer);
   if (params.has('product')) return openProduct(params.get('product'), viewer);
   return openCatalog(viewer);

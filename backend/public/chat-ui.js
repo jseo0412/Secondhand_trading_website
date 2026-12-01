@@ -114,6 +114,7 @@ async function openRoom(id) {
       if (items.length) {
         newest = items.at(-1).id;
         list.append(...items.map(messageRow));
+        await api(endpoint + '/read', sendJson({ lastReadMessageId: newest }));
         if (forceScroll || atEnd) history.scrollTop = history.scrollHeight;
       }
       status.textContent = list.childElementCount ? '' : '첫 메시지를 보내보세요.';
@@ -164,7 +165,10 @@ async function openRoom(id) {
       report(error);
       if (error.status === 401 || error.status === 404) window.clearInterval(timer);
     });
-  }, 4000);
+  }, 2000);
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) refresh().catch(report);
+  });
   await refresh({ forceScroll: true });
 }
 
