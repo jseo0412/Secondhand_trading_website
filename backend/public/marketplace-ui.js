@@ -58,7 +58,7 @@ async function openCatalog(viewer) {
   }
 
   const filterForm = el('product-filters');
-  for (const name of ['q', 'region', 'minPrice', 'maxPrice', 'condition', 'status']) {
+  for (const name of ['q', 'region', 'minPrice', 'maxPrice', 'status']) {
     const field = filterForm.elements.namedItem(name);
     if (field && params.has(name)) field.value = params.get(name);
   }
@@ -66,7 +66,7 @@ async function openCatalog(viewer) {
     event.preventDefault();
     const query = new URLSearchParams();
     if (category) query.set('category', category);
-    for (const name of ['q', 'region', 'minPrice', 'maxPrice', 'condition', 'status']) {
+    for (const name of ['q', 'region', 'minPrice', 'maxPrice', 'status']) {
       const value = filterForm.elements.namedItem(name).value.trim();
       if (value && value !== 'all') query.set(name, value);
     }
@@ -81,7 +81,7 @@ async function openCatalog(viewer) {
     more.disabled = true;
     try {
       const query = new URLSearchParams();
-      for (const name of ['category', 'q', 'region', 'minPrice', 'maxPrice', 'condition', 'status']) {
+      for (const name of ['category', 'q', 'region', 'minPrice', 'maxPrice', 'status']) {
         if (params.has(name)) query.set(name, params.get(name));
       }
       if (nextBefore) query.set('before', nextBefore);
@@ -131,8 +131,8 @@ async function openCatalog(viewer) {
       nextBefore = next;
       more.hidden = !next;
       listingStatus.textContent = cards.childElementCount ? '' : '이 카테고리에 아직 등록된 상품이 없어요.';
-      if (!trackedSearch && (params.has('q') || params.has('region') || params.has('minPrice') || params.has('maxPrice') ||
-          params.get('condition') && params.get('condition') !== 'all' || params.get('status') && params.get('status') !== 'all')) {
+      if (!trackedSearch && (params.has('q') || params.has('region') || params.has('minPrice') ||
+          params.has('maxPrice') || params.get('status') && params.get('status') !== 'all')) {
         trackProductSearch(items.length);
         trackedSearch = true;
       }
