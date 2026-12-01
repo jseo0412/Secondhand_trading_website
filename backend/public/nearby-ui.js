@@ -169,13 +169,7 @@ ui.locate.addEventListener('click', () => {
     location = { latitude: coords.latitude, longitude: coords.longitude };
     positionUser();
     if (map) map.setCenter(coordinate(location));
-    if (!map) {
-      announce('현재 위치는 확인했지만 지도를 불러오지 못했어요. 지도 키와 도메인 설정을 확인해 주세요.');
-    } else if (Number.isFinite(coords.accuracy)) {
-      announce('내 위치의 예상 오차는 약 ' + Math.ceil(coords.accuracy).toLocaleString('ko-KR') + 'm예요.');
-    } else {
-      announce();
-    }
+    announce(map ? '' : '현재 위치는 확인했지만 지도를 불러오지 못했어요. 지도 키와 도메인 설정을 확인해 주세요.');
     search(location);
   }, (error) => {
     ui.locate.disabled = false;
@@ -185,7 +179,7 @@ ui.locate.addEventListener('click', () => {
         ? '기기의 위치를 확인할 수 없어요. Windows 위치 서비스나 기기 위치 설정을 확인해 주세요.'
         : '위치 확인 시간이 초과됐어요. 다시 시도하거나 지도를 이동해 검색해 주세요.';
     announce(message);
-  }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 });
+  }, { timeout: 15000, maximumAge: 60000 });
 });
 
 ui['search-area'].addEventListener('click', () => {
