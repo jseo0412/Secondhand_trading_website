@@ -29,7 +29,7 @@ button:disabled { opacity: .55; }
 .price-marker { position: relative; min-height: 31px; padding: 4px 9px; border: 1px solid white; border-radius: 6px; background: #176660; color: white; font-size: 12px; font-weight: 700; white-space: nowrap; box-shadow: 0 1px 3px #2225; }
 .price-marker::after { position: absolute; content: ""; bottom: -4px; left: calc(50% - 4px); width: 8px; height: 8px; transform: rotate(45deg); background: inherit; }
 .price-marker[aria-pressed="true"] { background: #16443e; outline: 2px solid #16443e; outline-offset: 2px; }
-.position-marker { display: grid; justify-items: center; color: #134b84; font-size: 12px; font-weight: 700; white-space: nowrap; }
+.position-marker { display: grid; justify-items: center; color: #134b84; font-size: 12px; font-weight: 700; white-space: nowrap; transform: translateY(7.5px); }
 .position-marker::after { content: ""; width: 15px; height: 15px; margin-top: 3px; border: 2px solid white; border-radius: 50%; background: #2465aa; box-shadow: 0 0 0 5px #2465aa40; }
 .selected { position: absolute; z-index: 10; right: 14px; bottom: 38px; width: min(280px, calc(100% - 28px)); padding: 14px; border: 1px solid #e0e2de; border-radius: 8px; background: white; box-shadow: 0 3px 14px #2223; overflow-wrap: anywhere; }
 .selected h2 { padding-right: 24px; }
