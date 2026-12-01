@@ -8,6 +8,7 @@ import { mountMarketplace } from './marketplace.js';
 import { mountTrades } from './trades.js';
 import { mountReputation } from './reputation.js';
 import { mountAnalytics } from './analytics.js';
+import { mountUserLocation } from './user-location.js';
 
 const deriveKey = promisify(scrypt);
 const scryptCost = 32768;
@@ -45,12 +46,14 @@ export function createApp(db, authOptions = {}) {
   app.use(express.json({ limit: '8kb' }));
   app.use(express.static(fileURLToPath(new URL('./public/', import.meta.url))));
   mountAuth(app, db, { ...authOptions, verifyPassword });
+mountUserLocation(app, db, {
+  restApiKey: process.env.KAKAO_REST_API_KEY,
+});
   mountNearby(app, db, { kakaoMapKey: authOptions.kakaoMapKey });
   mountMarketplace(app, db);
   mountTrades(app, db);
   mountReputation(app, db, authOptions.reputation);
   mountAnalytics(app, db, authOptions.analytics);
-
   app.get('/api/health', async (_req, res) => {
     try {
       await db.execute('SELECT 1');
