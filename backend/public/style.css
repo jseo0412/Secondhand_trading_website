@@ -1,0 +1,52 @@
+:root {
+  font-family: "Malgun Gothic", "Apple SD Gothic Neo", sans-serif;
+  color: #22252a;
+  background: #f7f7f5;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; padding: clamp(28px, 9vh, 88px) 17px 30px; }
+.shell { width: min(330px, 100%); margin-inline: auto; }
+.brand { margin: 0 0 13px; color: #313d35; font-size: 19px; font-weight: 800; letter-spacing: -.075em; }
+.card { padding: 23px; border: 1px solid #e0e2de; border-radius: 9px; background: #fff; }
+.tabs { display: grid; grid-template-columns: 1fr 1fr; margin-bottom: 17px; border-bottom: 1px solid #e6e7e4; }
+.tabs button {
+  padding: 8px 4px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: none;
+  color: #525b54;
+  font-size: 13px;
+}
+.tabs button[aria-pressed="true"] { border-color: #365447; color: #243a30; font-weight: 750; }
+#title { margin: 0 0 16px; font-size: 20px; overflow-wrap: anywhere; }
+.card:has(.tabs:not([hidden])) #title {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  clip-path: inset(50%);
+  overflow: hidden;
+  white-space: nowrap;
+}
+form, .providers { display: grid; }
+form { gap: 13px; }
+label { display: grid; gap: 5px; font-size: 13px; font-weight: 650; }
+button, input { font: inherit; }
+button, a { cursor: pointer; }
+input { min-width: 0; width: 100%; min-height: 42px; padding: 8px 11px; border: 1px solid #d6dbe1; border-radius: 6px; color: inherit; }
+input::placeholder { color: #67717e; font-weight: 400; }
+:focus-visible { outline: 2px solid #365447; outline-offset: 2px; }
+.primary { width: 100%; min-height: 43px; border: 0; border-radius: 6px; background: #365447; color: #fff; font-size: 14px; font-weight: 700; }
+.primary:disabled { opacity: .65; }
+.divider { display: flex; align-items: center; gap: 12px; margin: 18px 0 13px; color: #535c68; font-size: 12px; }
+.divider::before, .divider::after { content: ""; flex: 1; height: 1px; background: #e3e5e8; }
+.providers { gap: 7px; }
+.providers a { display: grid; min-height: 38px; place-items: center; border: 1px solid transparent; border-radius: 6px; font-size: 13px; text-decoration: none; }
+.providers .google { color: #262b32; border-color: #d6dbe1; }
+.providers .kakao { background: #fee500; color: #201a00; }
+.providers .naver { background: #117633; color: #fff; }
+.providers a[aria-disabled="true"] { background: #eef1ee; color: #59675e; border-color: transparent; cursor: default; }
+.note, #message { margin: 12px 0 0; color: #54655d; font-size: 13px; }
+#message:empty { display: none; }
+#message[data-error="true"] { color: #9e3425; }
