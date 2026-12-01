@@ -112,9 +112,15 @@ SHOW TABLES;
 
 ## 상품별 1:1 채팅
 
-기존 상품·회원 테이블이 있는 RDS에 관리 계정으로 `sql/008_product_chat.sql`을 적용합니다. 앱 전용 DB 계정에 `chat_rooms`와 `chat_messages`의 `SELECT, INSERT` 권한을 부여합니다.
+기존 상품·회원 테이블이 있는 RDS에 관리 계정으로 `sql/008_product_chat.sql`을 적용합니다. 앱 전용 DB 계정에 다음 권한을 부여합니다.
 
-구매자는 상품 상세의 **1:1 채팅**에서 방을 열고, 판매자는 상단 **채팅** 메뉴에서 구매자 대화를 열어 답합니다. 같은 구매자가 같은 상품에서 다시 열면 기존 대화를 사용합니다. 구매자가 채팅에 메시지를 한 번 이상 보내면 판매자의 거래 완료 화면에서 그 구매자를 선택할 수 있습니다. 메시지는 로그인한 구매자와 판매자만 조회하거나 보낼 수 있고, 열린 채팅방은 약 4초마다 새 메시지를 가져옵니다.
+```sql
+GRANT SELECT, INSERT ON cloud_market.chat_rooms TO 'cloud_market_app'@'%';
+GRANT SELECT, INSERT ON cloud_market.chat_messages TO 'cloud_market_app'@'%';
+GRANT SELECT, INSERT, UPDATE ON cloud_market.chat_room_reads TO 'cloud_market_app'@'%';
+```
+
+구매자는 상품 상세의 **1:1 채팅**에서 방을 열고, 판매자는 상단 **채팅** 메뉴에서 구매자 대화를 열어 답합니다. 같은 구매자가 같은 상품에서 다시 열면 기존 대화를 사용합니다. 구매자가 채팅에 메시지를 한 번 이상 보내면 판매자의 거래 완료 화면에서 그 구매자를 선택할 수 있습니다. 메시지는 로그인한 구매자와 판매자만 조회하거나 보낼 수 있습니다. 열린 채팅방은 약 2초마다 새 메시지를 가져오며, 상품 목록의 **채팅** 메뉴에는 읽지 않은 메시지가 있을 때 빨간 점을 표시합니다.
 
 ## Gemini 판매자 AI 평판 요약 (SFR-09)
 
