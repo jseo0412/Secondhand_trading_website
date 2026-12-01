@@ -140,15 +140,20 @@ async function search(center) {
         radiusKm: Number(ui.radius.value),
       }),
     });
-    if (!response.ok) throw new Error('매물 조회 실패');
-    const { items, hasMore } = await response.json();
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      throw new Error(result.message || `매물 조회에 실패했어요. (${response.status})`);
+    }
+    const { items = [], hasMore = false } = result;
     if (request.signal.aborted) return;
     renderItems(items);
     ui['result-status'].textContent = items.length
       ? (hasMore ? '가까운 매물 60개를 표시했어요. 반경을 줄여 보세요.' : '매물 ' + items.length + '개')
       : '이 범위에 표시할 매물이 없어요.';
-  } catch {
-    if (!request.signal.aborted) ui['result-status'].textContent = '매물을 불러오지 못했어요. 다시 검색해 주세요.';
+  } catch (error) {
+    if (!request.signal.aborted) {
+      ui['result-status'].textContent = error.message || '매물을 불러오지 못했어요. 다시 검색해 주세요.';
+    }
   }
 }
 
@@ -164,15 +169,24 @@ ui.locate.addEventListener('click', () => {
     location = { latitude: coords.latitude, longitude: coords.longitude };
     positionUser();
     if (map) map.setCenter(coordinate(location));
-    announce();
+    announce(map ? '' : '현재 위치는 확인했지만 지도를 불러오지 못했어요. 지도 키와 도메인 설정을 확인해 주세요.');
     search(location);
-  }, () => {
+  }, (error) => {
     ui.locate.disabled = false;
-    announce('현재 위치를 확인하지 못했어요. 위치 권한을 확인하거나 지도에서 원하는 지역을 찾아 주세요.');
-  }, { timeout: 10000, maximumAge: 60000 });
+    const message = error.code === error.PERMISSION_DENIED
+      ? '위치 권한이 차단됐어요. 브라우저 주소창의 사이트 설정에서 위치 권한을 허용해 주세요.'
+      : error.code === error.POSITION_UNAVAILABLE
+        ? '기기의 위치를 확인할 수 없어요. Windows 위치 서비스나 기기 위치 설정을 확인해 주세요.'
+        : '위치 확인 시간이 초과됐어요. 다시 시도하거나 지도를 이동해 검색해 주세요.';
+    announce(message);
+  }, { timeout: 15000, maximumAge: 60000 });
 });
 
 ui['search-area'].addEventListener('click', () => {
+  if (!map) {
+    announce('지도를 사용할 수 없어요. 지도 키와 등록 도메인 설정을 확인해 주세요.');
+    return;
+  }
   const position = map.getCenter();
   announce();
   search({ latitude: position.getLat(), longitude: position.getLng() });
@@ -186,7 +200,7 @@ async function initialize() {
     if (!response.ok) throw new Error('지도 설정 조회 실패');
     const { kakaoMapKey } = await response.json();
     if (!kakaoMapKey) {
-      ui['map-status'].textContent = '지도 키를 설정하면 지도에서 매물 위치를 볼 수 있어요.';
+      ui['map-status'].textContent = '서버 .env의 KAKAO_MAP_JS_KEY와 카카오 지도 JavaScript SDK 도메인 설정이 필요해요.';
       return;
     }
     maps = await loadMapSdk(kakaoMapKey);
@@ -195,8 +209,8 @@ async function initialize() {
     positionUser();
     ui['map-status'].hidden = true;
     ui['search-area'].disabled = false;
-  } catch {
-    ui['map-status'].textContent = '지도를 불러오지 못했어요. 페이지를 새로고침해 주세요.';
+  } catch (error) {
+    ui['map-status'].textContent = error.message || '지도를 불러오지 못했어요. 카카오 지도 키와 등록 도메인을 확인해 주세요.';
   } finally {
     search(searchCenter);
   }
