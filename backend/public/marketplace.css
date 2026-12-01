@@ -24,6 +24,27 @@ h2 { font-size: 19px; }
 .categories { display: flex; flex-wrap: wrap; gap: 7px; border-bottom: 1px solid #e0e2de; padding-bottom: 14px; }
 .categories a { padding: 6px 12px; border: 1px solid #dde2dc; border-radius: 6px; background: white; color: #34483c; text-decoration: none; font-size: 13px; }
 .categories a[aria-current="true"] { background: #e5ede7; border-color: #aebfb1; font-weight: 750; }
+.product-filters { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 14px 0; padding: 13px; border: 1px solid #e0e2de; border-radius: 8px; background: #fff; }
+.product-filters label { display: grid; gap: 4px; color: #43534a; font-size: 13px; font-weight: 650; }
+.filter-actions { display: flex; align-items: end; gap: 7px; }
+.listing-card-wrap { display: grid; align-content: start; gap: 6px; }
+.listing-favorite { justify-self: end; min-height: 34px; padding: 4px 10px; }
+.member-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 15px 0; }
+.member-panel { min-width: 0; padding: 15px; border: 1px solid #e0e2de; border-radius: 8px; background: white; }
+.member-panel h2 { margin: 0 0 10px; }
+.member-stat { display: flex; justify-content: space-between; gap: 8px; padding: 6px 0; border-bottom: 1px solid #edf0ec; }
+.member-products, .favorite-list, .admin-products, .review-list { display: grid; gap: 9px; padding: 0; list-style: none; }
+.member-product, .favorite-item, .admin-product, .review-item { padding: 12px; border: 1px solid #e5e8e4; border-radius: 7px; background: white; }
+.member-product-head, .favorite-head { display: flex; align-items: start; justify-content: space-between; gap: 10px; }
+.member-product-title, .favorite-title { font-weight: 750; }
+.member-product-controls { display: flex; flex-wrap: wrap; align-items: end; gap: 7px; margin-top: 8px; }
+.member-product-controls label { display: grid; gap: 3px; font-size: 12px; }
+.review-average { font-size: 26px; font-weight: 800; }
+.rating-row { display: grid; grid-template-columns: 32px 1fr 32px; align-items: center; gap: 7px; margin: 5px 0; font-size: 12px; }
+.rating-track { overflow: hidden; height: 8px; border-radius: 99px; background: #edf0ec; }
+.rating-fill { height: 100%; border-radius: inherit; background: #d4a72c; }
+.member-nav { display: flex; flex-wrap: wrap; gap: 8px; margin-block: 12px; }
+.small-thumbnail { width: 62px; height: 50px; object-fit: cover; border-radius: 5px; }
 .listings { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(210px, 100%), 1fr)); gap: 15px; list-style: none; padding: 0; }
 .listing-card { display: grid; align-content: start; overflow: hidden; height: 100%; border: 1px solid #e0e2de; border-radius: 8px; background: #fff; text-decoration: none; color: inherit; }
 .listing-card:hover { border-color: #899d8e; }
@@ -81,6 +102,8 @@ legend { padding: 0 5px; font-size: 14px; font-weight: 650; }
 .trade-card p { margin: 7px 0; overflow-wrap: anywhere; white-space: pre-wrap; }
 .review-editor label { display: grid; gap: 5px; }
 @media (max-width: 650px) {
+  .product-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .member-grid { grid-template-columns: 1fr; }
   .product { grid-template-columns: 1fr; }
   .listings { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
   #comment-form { flex-wrap: wrap; }

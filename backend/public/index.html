@@ -14,6 +14,7 @@
       <a class="brand" href="/">중고거래</a>
       <nav aria-label="주요 메뉴">
         <a href="/nearby.html">주변 매물 지도</a>
+        <a id="mypage-link" href="/mypage.html" hidden>마이페이지</a>
         <a id="trades-link" href="/trades.html" hidden>완료 거래</a>
         <a id="admin-link" href="/admin.html" hidden>관리자</a>
         <a id="login-link" href="/login.html">로그인</a>
@@ -28,6 +29,26 @@
         <h1>상품 목록</h1>
         <a id="new-listing" class="primary" href="/?new=1">상품 등록</a>
       </div>
+      <form id="product-filters" class="product-filters">
+        <label>검색어<input name="q" maxlength="80" placeholder="상품명이나 설명 검색"></label>
+        <label>지역<input name="region" maxlength="100" placeholder="예: 부산진구"></label>
+        <label>최저가<input name="minPrice" type="number" min="0" step="1" placeholder="원"></label>
+        <label>최고가<input name="maxPrice" type="number" min="0" step="1" placeholder="원"></label>
+        <label>상품 상태
+          <select name="condition">
+            <option value="all">전체</option><option value="new">새 상품</option>
+            <option value="like_new">거의 새것</option><option value="good">사용감 적음</option>
+            <option value="fair">사용감 있음</option>
+          </select>
+        </label>
+        <label>거래 상태
+          <select name="status">
+            <option value="all">전체</option><option value="FOR_SALE">판매 중</option>
+            <option value="RESERVED">예약 중</option><option value="SOLD">거래 완료</option>
+          </select>
+        </label>
+        <div class="filter-actions"><button class="primary" type="submit">검색·필터 적용</button><a class="secondary" href="/">초기화</a></div>
+      </form>
       <nav id="categories" class="categories" aria-label="상품 카테고리"></nav>
       <p id="listing-status" class="message" role="status">상품을 불러오는 중이에요.</p>
       <ul id="listings" class="listings"></ul>
@@ -45,6 +66,8 @@
           <h1 id="product-name"></h1>
           <p id="product-price" class="price"></p>
           <p id="product-seller" class="muted"></p>
+          <button id="product-favorite" class="secondary" type="button" hidden>♡ 찜하기</button>
+          <p id="product-favorite-status" class="message" role="status"></p>
           <p id="product-description" class="description"></p>
           <a class="secondary" id="edit-link" href="/" hidden>상품 수정</a>
           <button class="secondary" id="delete-product" type="button" hidden>게시글 삭제</button>

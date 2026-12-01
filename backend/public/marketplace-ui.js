@@ -1,5 +1,5 @@
 import { api, writeHeaders } from './site-api.js';
-import { trackProductCreated, trackProductDetail } from './analytics.js';
+import { trackProductCreated, trackProductDetail, trackProductSearch, trackWishlistAdded } from './analytics.js';
 import { mountTradeCompletion, showSellerReputation } from './product-extras.js';
 
 const el = (id) => document.getElementById(id);
@@ -27,7 +27,11 @@ function imageElement(url, alt) {
 }
 
 function categoryPath(category) {
-  return category ? '/?category=' + encodeURIComponent(category) : '/';
+  const query = new URLSearchParams(params);
+  query.delete('before');
+  if (category) query.set('category', category);
+  else query.delete('category');
+  return '/' + (query.size ? '?' + query : '');
 }
 
 function appendText(element, tag, text, className) {
@@ -53,19 +57,40 @@ async function openCatalog(viewer) {
     if (name === category) link.setAttribute('aria-current', 'true');
   }
 
+  const filterForm = el('product-filters');
+  for (const name of ['q', 'region', 'minPrice', 'maxPrice', 'condition', 'status']) {
+    const field = filterForm.elements.namedItem(name);
+    if (field && params.has(name)) field.value = params.get(name);
+  }
+  filterForm.addEventListener('submit', (event) => {
+    event.preventDefault();
+    const query = new URLSearchParams();
+    if (category) query.set('category', category);
+    for (const name of ['q', 'region', 'minPrice', 'maxPrice', 'condition', 'status']) {
+      const value = filterForm.elements.namedItem(name).value.trim();
+      if (value && value !== 'all') query.set(name, value);
+    }
+    location.assign('/' + (query.size ? '?' + query : ''));
+  });
+
   let nextBefore;
+  let trackedSearch = false;
   const more = el('more-listings');
   const listingStatus = el('listing-status');
   async function loadPage() {
     more.disabled = true;
     try {
       const query = new URLSearchParams();
-      if (category) query.set('category', category);
+      for (const name of ['category', 'q', 'region', 'minPrice', 'maxPrice', 'condition', 'status']) {
+        if (params.has(name)) query.set(name, params.get(name));
+      }
       if (nextBefore) query.set('before', nextBefore);
       const { items, nextBefore: next } = await api('/api/products?' + query);
       const cards = el('listings');
       for (const item of items) {
         const li = document.createElement('li');
+        const wrap = document.createElement('div');
+        wrap.className = 'listing-card-wrap';
         const card = document.createElement('a');
         card.className = 'listing-card';
         card.href = productLink(item.productId);
@@ -82,12 +107,35 @@ async function openCatalog(viewer) {
         appendText(copy, 'strong', item.title);
         appendText(copy, 'span', priceText(item.price));
         appendText(copy, 'small', [item.category, statusLabel[item.status]].filter(Boolean).join(' · '));
-        li.append(card);
+        wrap.append(card);
+        if (viewer && String(viewer.id) !== String(item.sellerId)) {
+          const favorite = appendText(wrap, 'button', '♡ 찜하기', 'secondary listing-favorite');
+          favorite.type = 'button';
+          favorite.addEventListener('click', async () => {
+            favorite.disabled = true;
+            try {
+              await api('/api/me/favorites/' + encodeURIComponent(item.productId), {
+                method: 'PUT', headers: writeHeaders,
+              });
+              favorite.textContent = '♥ 찜 완료';
+              await trackWishlistAdded(String(item.productId));
+            } catch (error) {
+              if (error.status === 409) favorite.textContent = '♥ 찜 완료';
+              else block('page-message', error.message);
+            } finally { favorite.disabled = false; }
+          });
+        }
+        li.append(wrap);
         cards.append(li);
       }
       nextBefore = next;
       more.hidden = !next;
       listingStatus.textContent = cards.childElementCount ? '' : '이 카테고리에 아직 등록된 상품이 없어요.';
+      if (!trackedSearch && (params.has('q') || params.has('region') || params.has('minPrice') || params.has('maxPrice') ||
+          params.get('condition') && params.get('condition') !== 'all' || params.get('status') && params.get('status') !== 'all')) {
+        trackProductSearch(items.length);
+        trackedSearch = true;
+      }
     } catch (error) {
       listingStatus.textContent = error.message;
     } finally {
@@ -273,6 +321,36 @@ async function openProduct(id, viewer) {
   el('product-meta').textContent = [item.category, statusLabel[item.status], item.locationName].filter(Boolean).join(' · ');
   el('product-price').textContent = priceText(item.price);
   el('product-seller').textContent = '판매자 ' + item.sellerName;
+  const favoriteButton = el('product-favorite');
+  const favoriteStatus = el('product-favorite-status');
+  favoriteButton.hidden = !viewer || String(viewer.id) === String(item.sellerId);
+  if (favoriteButton.hidden) favoriteStatus.textContent = '';
+  else {
+    favoriteButton.onclick = async () => {
+      favoriteButton.disabled = true;
+      try {
+        if (favoriteButton.dataset.saved === 'true') {
+          await api('/api/me/favorites/' + encodeURIComponent(id), { method: 'DELETE', headers: writeHeaders });
+          favoriteButton.dataset.saved = 'false';
+          favoriteButton.textContent = '♡ 찜하기';
+          favoriteStatus.textContent = '찜을 취소했어요.';
+        } else {
+          await api('/api/me/favorites/' + encodeURIComponent(id), { method: 'PUT', headers: writeHeaders });
+          favoriteButton.dataset.saved = 'true';
+          favoriteButton.textContent = '♥ 찜 완료';
+          favoriteStatus.textContent = '관심 상품에 저장했어요.';
+          await trackWishlistAdded(String(id));
+        }
+      } catch (error) { favoriteStatus.textContent = error.message; }
+      finally { favoriteButton.disabled = false; }
+    };
+    try {
+      const { items: saved } = await api('/api/me/favorites');
+      const isSaved = saved.some((entry) => String(entry.productId) === String(id));
+      favoriteButton.dataset.saved = String(isSaved);
+      favoriteButton.textContent = isSaved ? '♥ 찜 완료' : '♡ 찜하기';
+    } catch (error) { favoriteStatus.textContent = error.message; }
+  }
   el('product-description').textContent = item.description;
   renderPhotos(item.images, item.title);
   if (viewer?.id === item.sellerId) {
@@ -458,6 +536,7 @@ async function initialize() {
   el('login-link').hidden = Boolean(viewer);
   el('logout').hidden = !viewer;
   el('trades-link').hidden = !viewer;
+  el('mypage-link').hidden = !viewer;
   el('admin-link').hidden = viewer?.role !== 'ADMIN';
   if (params.has('edit') || params.has('new')) return openEditor(params.get('edit'), viewer);
   if (params.has('product')) return openProduct(params.get('product'), viewer);
