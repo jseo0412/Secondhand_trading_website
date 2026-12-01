@@ -1,4 +1,4 @@
-import { api, writeHeaders } from './site-api.js';
+import { api, sendJson, writeHeaders } from './site-api.js';
 import { trackProductCreated, trackProductDetail, trackProductSearch, trackWishlistAdded } from './analytics.js';
 import { mountTradeCompletion, showSellerReputation } from './product-extras.js';
 
@@ -353,6 +353,25 @@ async function openProduct(id, viewer) {
   }
   el('product-description').textContent = item.description;
   renderPhotos(item.images, item.title);
+  const chat = el('start-chat');
+  const chatStatus = el('start-chat-status');
+  chat.hidden = viewer?.id === item.sellerId;
+  chat.addEventListener('click', async () => {
+    if (!viewer) {
+      location.assign(loginLink(productLink(id)));
+      return;
+    }
+    chat.disabled = true;
+    chatStatus.hidden = true;
+    try {
+      const room = await api('/api/products/' + encodeURIComponent(id) + '/chat', sendJson({}));
+      location.assign('/chat.html?id=' + encodeURIComponent(room.id));
+    } catch (error) {
+      chatStatus.textContent = error.message;
+      chatStatus.hidden = false;
+      chat.disabled = false;
+    }
+  });
   if (viewer?.id === item.sellerId) {
     el('edit-link').href = '/?edit=' + encodeURIComponent(id);
     el('edit-link').hidden = false;
@@ -536,6 +555,7 @@ async function initialize() {
   el('login-link').hidden = Boolean(viewer);
   el('logout').hidden = !viewer;
   el('trades-link').hidden = !viewer;
+  el('chats-link').hidden = !viewer;
   el('mypage-link').hidden = !viewer;
   el('admin-link').hidden = viewer?.role !== 'ADMIN';
   if (params.has('edit') || params.has('new')) return openEditor(params.get('edit'), viewer);

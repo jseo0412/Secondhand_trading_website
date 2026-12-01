@@ -5,12 +5,14 @@ const screens = {
   map: ['/market/map', '주변 매물 지도'],
   login: ['/account/login', '로그인'],
   trades: ['/account/trades', '완료 거래'],
+  chat: ['/account/chat', '1:1 채팅'],
 };
 
 function currentScreen() {
   if (location.pathname.endsWith('/nearby.html')) return 'map';
   if (location.pathname.endsWith('/login.html')) return 'login';
   if (location.pathname.endsWith('/trades.html')) return 'trades';
+  if (location.pathname.endsWith('/chat.html')) return 'chat';
   const params = new URLSearchParams(location.search);
   if (params.has('product')) return 'detail';
   if (params.has('new') || params.has('edit')) return 'editor';

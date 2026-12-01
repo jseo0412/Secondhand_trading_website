@@ -5,6 +5,14 @@ function fail(status, message) {
   return Object.assign(new Error(message), { status });
 }
 
+const buyerCandidates = `
+  SELECT c.author_id AS user_id, c.created_at AS interacted_at FROM product_comments c
+  WHERE c.product_id = ?
+  UNION ALL
+  SELECT r.buyer_id, m.created_at FROM chat_rooms r
+  JOIN chat_messages m ON m.room_id = r.id AND m.sender_id = r.buyer_id
+  WHERE r.product_id = ? AND r.seller_id = ?`;
+
 export function mountTrades(app, db) {
   const writer = requireMarketWriter(db);
 
@@ -21,10 +29,10 @@ export function mountTrades(app, db) {
     }
     if (product.status === 'sold') return res.json({ items: [] });
     const [rows] = await db.execute(
-      `SELECT u.id, u.nickname, MAX(c.comment_id) AS last_comment
-       FROM product_comments c JOIN users u ON u.id = c.author_id
-       WHERE c.product_id = ? AND u.id <> ? AND u.status = 'ACTIVE'
-       GROUP BY u.id, u.nickname ORDER BY last_comment DESC LIMIT 100`, [productId, String(member.id)],
+      `SELECT u.id, u.nickname FROM (${buyerCandidates}) contact JOIN users u ON u.id = contact.user_id
+       WHERE u.id <> ? AND u.status = 'ACTIVE'
+       GROUP BY u.id, u.nickname ORDER BY MAX(contact.interacted_at) DESC, u.id DESC LIMIT 100`,
+      [productId, productId, String(member.id), String(member.id)],
     );
     return res.json({ items: rows.map((row) => ({ id: String(row.id), nickname: row.nickname })) });
   });
@@ -46,10 +54,10 @@ export function mountTrades(app, db) {
         if (product.status === 'sold') throw fail(409, '이미 완료된 거래예요.');
         const [[buyer]] = await connection.execute(
           `SELECT u.id FROM users u WHERE u.id = ? AND u.status = 'ACTIVE'
-           AND EXISTS (SELECT 1 FROM product_comments c WHERE c.product_id = ? AND c.author_id = u.id)`,
-          [buyerId, productId],
+           AND EXISTS (SELECT 1 FROM (${buyerCandidates}) contact WHERE contact.user_id = u.id)`,
+          [buyerId, productId, productId, sellerId],
         );
-        if (!buyer) throw fail(400, '이 상품에 댓글을 남긴 활성 회원 중에서 구매자를 선택해 주세요.');
+        if (!buyer) throw fail(400, '이 상품에 댓글이나 채팅을 남긴 회원 중에서 구매자를 선택해 주세요.');
         await connection.execute('INSERT INTO trades (product_id, seller_id, buyer_id) VALUES (?, ?, ?)',
           [productId, sellerId, buyerId]);
         const [[{ id }]] = await connection.execute('SELECT CAST(LAST_INSERT_ID() AS CHAR) AS id');

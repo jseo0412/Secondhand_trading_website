@@ -16,6 +16,7 @@
       <nav aria-label="주요 메뉴">
         <a href="/nearby.html">주변 매물 지도</a>
         <a id="mypage-link" href="/mypage.html" hidden>마이페이지</a>
+        <a id="chats-link" href="/chat.html" hidden>채팅</a>
         <a id="trades-link" href="/trades.html" hidden>완료 거래</a>
         <a id="admin-link" href="/admin.html" hidden>관리자</a>
         <a id="login-link" href="/login.html">로그인</a>
@@ -70,12 +71,14 @@
           <button id="product-favorite" class="secondary" type="button" hidden>♡ 찜하기</button>
           <p id="product-favorite-status" class="message" role="status"></p>
           <p id="product-description" class="description"></p>
+          <button class="primary" id="start-chat" type="button" hidden>1:1 채팅</button>
+          <p id="start-chat-status" class="message" role="status" hidden></p>
           <a class="secondary" id="edit-link" href="/" hidden>상품 수정</a>
           <button class="secondary" id="delete-product" type="button" hidden>게시글 삭제</button>
           <p class="message" id="delete-product-status" role="status" hidden></p>
           <details id="complete-trade" class="trade-control" hidden>
             <summary>거래 완료 처리</summary>
-            <p class="muted">이 상품에 댓글을 남긴 회원 중 실제 구매자를 선택하세요.</p>
+            <p class="muted">이 상품에 댓글이나 채팅을 남긴 회원 중 실제 구매자를 선택하세요.</p>
             <form id="complete-trade-form">
               <label for="trade-buyer">구매자</label>
               <select id="trade-buyer" required disabled></select>

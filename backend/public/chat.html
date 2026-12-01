@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>1:1 채팅 · 중고거래</title>
+  <link rel="icon" type="image/png" sizes="64x64" href="/site-icon.png">
+  <link rel="stylesheet" href="/site-brand.css">
+  <link rel="stylesheet" href="/marketplace.css">
+  <link rel="stylesheet" href="/chat.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-inner">
+      <a class="brand site-brand" href="/"><img src="/site-icon.png" alt="" width="34" height="34">중고거래</a>
+      <nav aria-label="채팅 메뉴"><a href="/chat.html">채팅 목록</a><a href="/">상품 목록</a></nav>
+    </div>
+  </header>
+  <main class="chat-main">
+    <h1>1:1 채팅</h1>
+    <p id="chat-status" class="message" role="status"></p>
+    <section id="chat-inbox" class="chat-card" aria-label="채팅 목록" hidden>
+      <ul id="chat-rooms" class="chat-rooms"></ul>
+      <button type="button" id="more-rooms" class="secondary chat-more" hidden>채팅방 더 보기</button>
+    </section>
+    <section id="chat-room" class="chat-card" aria-label="채팅방" hidden>
+      <div class="chat-seller"><span id="seller-avatar" class="chat-avatar" aria-hidden="true"></span>
+        <div><strong id="seller-name"></strong><div id="seller-label" class="muted">판매자</div></div>
+      </div>
+      <div id="chat-product" class="chat-product">
+        <div id="chat-photo" class="chat-photo"></div>
+        <div><a id="chat-product-link" hidden></a><strong id="chat-product-title"></strong><div id="chat-price"></div></div>
+      </div>
+      <div class="chat-history" id="chat-history" tabindex="0" aria-label="대화 내역">
+        <button type="button" id="older-messages" class="secondary chat-more" hidden>이전 메시지 보기</button>
+        <ol id="chat-messages" class="chat-messages" aria-live="polite"></ol>
+      </div>
+      <form id="chat-composer" class="chat-composer">
+        <label class="sr-only" for="chat-text">메시지</label>
+        <input id="chat-text" placeholder="메시지를 입력하세요" maxlength="500" autocomplete="off" required>
+        <button type="submit" class="primary">보내기</button>
+      </form>
+    </section>
+  </main>
+  <script type="module" src="/chat-ui.js"></script>
+</body>
+</html>

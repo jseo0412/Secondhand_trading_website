@@ -11,6 +11,7 @@ import { mountAnalytics } from './analytics.js';
 import { mountUserLocation } from './user-location.js';
 import { mountMemberCenter } from './member-center.js';
 import { mountAdminDashboard } from './admin-dashboard.js';
+import { mountChat } from './chat.js';
 
 const deriveKey = promisify(scrypt);
 const scryptCost = 32768;
@@ -54,6 +55,7 @@ export function createApp(db, authOptions = {}) {
   mountNearby(app, db, { kakaoMapKey: authOptions.kakaoMapKey });
   mountMarketplace(app, db, authOptions.locateProduct);
   mountTrades(app, db);
+  mountChat(app, db);
   mountReputation(app, db, authOptions.reputation);
   mountAnalytics(app, db, authOptions.analytics);
   app.get('/api/health', async (_req, res) => {
