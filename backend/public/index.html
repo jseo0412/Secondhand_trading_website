@@ -94,14 +94,6 @@
           <input id="photos" type="file" multiple accept="image/jpeg,image/png,image/webp" aria-label="상품 사진 선택" aria-describedby="image-help">
           <ul id="image-previews" class="image-previews"></ul>
         </fieldset>
-        <details>
-          <summary>지도에 공개할 위치 추가</summary>
-          <p class="muted">동네 중심처럼 공개 가능한 위치만 입력하세요.</p>
-          <div class="field-row">
-            <label>위도<input name="latitude" type="number" min="-90" max="90" step="any"></label>
-            <label>경도<input name="longitude" type="number" min="-180" max="180" step="any"></label>
-          </div>
-        </details>
         <p id="editor-status" class="message" role="status"></p>
         <div><button class="primary" type="submit" id="save-listing">상품 등록</button></div>
       </form>

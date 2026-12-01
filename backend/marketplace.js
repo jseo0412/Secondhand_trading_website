@@ -35,21 +35,13 @@ function parseListing(body) {
     throw new RequestProblem(400, '상품명, 설명, 가격, 카테고리와 거래 지역을 확인해 주세요.');
   }
 
-  let { latitude = null, longitude = null, keptImageIds = [] } = data;
-  if (latitude !== null || longitude !== null) {
-    if (!Number.isFinite(latitude) || !Number.isFinite(longitude) ||
-        Math.abs(latitude) > 90 || Math.abs(longitude) > 180) {
-      throw new RequestProblem(400, '위도와 경도를 모두 올바르게 입력해 주세요.');
-    }
-    latitude = Math.round(latitude * 1000) / 1000;
-    longitude = Math.round(longitude * 1000) / 1000;
-  }
+  const { keptImageIds = [] } = data;
   if (!Array.isArray(keptImageIds) || keptImageIds.length > maxImages ||
       !keptImageIds.every(isId) ||
       new Set(keptImageIds).size !== keptImageIds.length) {
     throw new RequestProblem(400, '유지할 사진을 확인해 주세요.');
   }
-  return { title, description, category, locationName, price, latitude, longitude, keptImageIds };
+  return { title, description, category, locationName, price, keptImageIds };
 }
 
 function isRaster(buffer) {
@@ -217,11 +209,11 @@ export function mountMarketplace(app, db) {
           );
           if (!category) throw new RequestProblem(400, '사용할 수 있는 카테고리를 선택해 주세요.');
           const values = [data.title, data.description, data.price, category.id,
-            data.locationName, data.latitude, data.longitude];
+            data.locationName];
           if (!edit) {
             await connection.execute(
-              `INSERT INTO products (seller_id, title, description, price, category_id, location_name, latitude, longitude)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?)`, [String(req.member.id), ...values],
+              `INSERT INTO products (seller_id, title, description, price, category_id, location_name)
+               VALUES (?, ?, ?, ?, ?, ?)`, [String(req.member.id), ...values],
             );
             const [[{ id }]] = await connection.execute('SELECT CAST(LAST_INSERT_ID() AS CHAR) AS id');
             await replaceImages(connection, id, kept, images);
@@ -236,7 +228,7 @@ export function mountMarketplace(app, db) {
           }
           await connection.execute(
             `UPDATE products SET title = ?, description = ?, price = ?, category_id = ?, location_name = ?,
-             latitude = ?, longitude = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?`,
+             updated_at = CURRENT_TIMESTAMP WHERE id = ?`,
             [...values, req.params.id],
           );
           await replaceImages(connection, req.params.id, kept, images);

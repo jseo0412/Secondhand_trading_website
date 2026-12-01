@@ -233,10 +233,9 @@ async function openEditor(id, viewer) {
     el('editor-title').textContent = button.textContent = '상품 수정';
     el('editor-back').href = productLink(id);
     el('editor-back').textContent = '← 상품 상세';
-    for (const field of ['title', 'price', 'category', 'description', 'locationName', 'latitude', 'longitude']) {
+    for (const field of ['title', 'price', 'category', 'description', 'locationName']) {
       input(field).value = item[field] ?? '';
     }
-    if (item.latitude != null) form.querySelector('details').open = true;
   }
 
   function renderPreviews() {
@@ -277,12 +276,6 @@ async function openEditor(id, viewer) {
   });
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
-    const latitude = input('latitude').value;
-    const longitude = input('longitude').value;
-    if (Boolean(latitude) !== Boolean(longitude)) {
-      status.textContent = '지도에 표시하려면 위도와 경도를 모두 입력해 주세요.';
-      return;
-    }
     const payload = new FormData();
     payload.set('listing', JSON.stringify({
       title: input('title').value,
@@ -290,8 +283,6 @@ async function openEditor(id, viewer) {
       category: select.value,
       description: input('description').value,
       locationName: input('locationName').value,
-      latitude: latitude === '' ? null : Number(latitude),
-      longitude: longitude === '' ? null : Number(longitude),
       keptImageIds: stored.map((image) => image.id),
     }));
     for (const { file } of newImages) payload.append('images', file);
