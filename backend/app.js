@@ -8,6 +8,7 @@ import { mountMarketplace } from './marketplace.js';
 import { mountTrades } from './trades.js';
 import { mountReputation } from './reputation.js';
 import { mountAnalytics } from './analytics.js';
+import { mountUserLocation } from './user-location.js';
 
 const deriveKey = promisify(scrypt);
 const scryptCost = 32768;
@@ -53,7 +54,6 @@ mountUserLocation(app, db, {
   mountTrades(app, db);
   mountReputation(app, db, authOptions.reputation);
   mountAnalytics(app, db, authOptions.analytics);
-import { mountUserLocation } from './user-location.js';
   app.get('/api/health', async (_req, res) => {
     try {
       await db.execute('SELECT 1');
