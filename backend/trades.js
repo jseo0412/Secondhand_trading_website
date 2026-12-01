@@ -14,12 +14,12 @@ export function mountTrades(app, db) {
     if (!member) return res.status(401).json({ message: '로그인이 필요해요.' });
     const productId = req.params.id;
     if (!isId(productId)) return res.status(404).json({ message: '상품을 찾을 수 없어요.' });
-    const [[product]] = await db.execute('SELECT seller_id, status FROM products WHERE product_id = ?', [productId]);
-    if (!product) return res.status(404).json({ message: '상품을 찾을 수 없어요.' });
+    const [[product]] = await db.execute('SELECT seller_id, status FROM products WHERE id = ?', [productId]);
+    if (!product || product.status === 'hidden') return res.status(404).json({ message: '상품을 찾을 수 없어요.' });
     if (String(product.seller_id) !== String(member.id)) {
       return res.status(403).json({ message: '판매자만 거래를 완료할 수 있어요.' });
     }
-    if (product.status === 'SOLD') return res.json({ items: [] });
+    if (product.status === 'sold') return res.json({ items: [] });
     const [rows] = await db.execute(
       `SELECT u.id, u.nickname, MAX(c.comment_id) AS last_comment
        FROM product_comments c JOIN users u ON u.id = c.author_id
@@ -39,11 +39,11 @@ export function mountTrades(app, db) {
     try {
       const tradeId = await transaction(db, async (connection) => {
         const [[product]] = await connection.execute(
-          'SELECT seller_id, status FROM products WHERE product_id = ? FOR UPDATE', [productId],
+          'SELECT seller_id, status FROM products WHERE id = ? FOR UPDATE', [productId],
         );
-        if (!product) throw fail(404, '상품을 찾을 수 없어요.');
+        if (!product || product.status === 'hidden') throw fail(404, '상품을 찾을 수 없어요.');
         if (String(product.seller_id) !== sellerId) throw fail(403, '판매자만 거래를 완료할 수 있어요.');
-        if (product.status === 'SOLD') throw fail(409, '이미 완료된 거래예요.');
+        if (product.status === 'sold') throw fail(409, '이미 완료된 거래예요.');
         const [[buyer]] = await connection.execute(
           `SELECT u.id FROM users u WHERE u.id = ? AND u.status = 'ACTIVE'
            AND EXISTS (SELECT 1 FROM product_comments c WHERE c.product_id = ? AND c.author_id = u.id)`,
@@ -53,7 +53,7 @@ export function mountTrades(app, db) {
         await connection.execute('INSERT INTO trades (product_id, seller_id, buyer_id) VALUES (?, ?, ?)',
           [productId, sellerId, buyerId]);
         const [[{ id }]] = await connection.execute('SELECT CAST(LAST_INSERT_ID() AS CHAR) AS id');
-        await connection.execute("UPDATE products SET status = 'SOLD' WHERE product_id = ?", [productId]);
+        await connection.execute("UPDATE products SET status = 'sold' WHERE id = ?", [productId]);
         return id;
       });
       return res.status(201).json({ tradeId });
@@ -76,7 +76,7 @@ export function mountTrades(app, db) {
       `SELECT t.trade_id, t.product_id, t.seller_id, t.completed_at, p.title, p.price,
               partner.nickname AS other_name, mine.rating AS my_rating, mine.content AS my_content,
               received.rating AS other_rating, received.content AS other_content
-       FROM trades t JOIN products p ON p.product_id = t.product_id
+       FROM trades t JOIN products p ON p.id = t.product_id
        JOIN users partner ON partner.id = IF(t.seller_id = ?, t.buyer_id, t.seller_id)
        LEFT JOIN reviews mine ON mine.trade_id = t.trade_id AND mine.author_id = ?
        LEFT JOIN reviews received ON received.trade_id = t.trade_id AND received.target_id = ?

@@ -193,7 +193,7 @@ async function openProduct(id, viewer) {
   el('product-view').hidden = false;
   document.title = item.title + ' · 중고거래';
   el('product-name').textContent = item.title;
-  el('product-meta').textContent = [item.category, statusLabel[item.status]].filter(Boolean).join(' · ');
+  el('product-meta').textContent = [item.category, statusLabel[item.status], item.locationName].filter(Boolean).join(' · ');
   el('product-price').textContent = priceText(item.price);
   el('product-seller').textContent = '판매자 ' + item.sellerName;
   el('product-description').textContent = item.description;
@@ -233,7 +233,7 @@ async function openEditor(id, viewer) {
     el('editor-title').textContent = button.textContent = '상품 수정';
     el('editor-back').href = productLink(id);
     el('editor-back').textContent = '← 상품 상세';
-    for (const field of ['title', 'price', 'category', 'description', 'latitude', 'longitude']) {
+    for (const field of ['title', 'price', 'category', 'description', 'locationName', 'latitude', 'longitude']) {
       input(field).value = item[field] ?? '';
     }
     if (item.latitude != null) form.querySelector('details').open = true;
@@ -289,6 +289,7 @@ async function openEditor(id, viewer) {
       price: input('price').valueAsNumber,
       category: select.value,
       description: input('description').value,
+      locationName: input('locationName').value,
       latitude: latitude === '' ? null : Number(latitude),
       longitude: longitude === '' ? null : Number(longitude),
       keptImageIds: stored.map((image) => image.id),

@@ -1,13 +1,11 @@
-import { randomUUID } from 'node:crypto';
 import multer from 'multer';
 import sharp from 'sharp';
 import { requireMarketWriter } from './auth.js';
 import { isId, transaction } from './db-utils.js';
 
-const categories = ['디지털기기', '가구·인테리어', '생활·주방', '의류·잡화', '스포츠·취미', '도서·문구', '기타'];
+export const listingStatus = { selling: 'FOR_SALE', reserved: 'RESERVED', sold: 'SOLD' };
 const maxImages = 5;
 const maxImageBytes = 3 * 1024 * 1024;
-const imageIdPattern = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/;
 const upload = multer({
   storage: multer.memoryStorage(),
   limits: { files: maxImages, fileSize: maxImageBytes, fields: 1, fieldSize: 24 * 1024 },
@@ -29,10 +27,12 @@ function parseListing(body) {
   const title = cleanText(data?.title);
   const description = cleanText(data?.description);
   const category = cleanText(data?.category);
+  const locationName = cleanText(data?.locationName);
   const price = data?.price;
   if (!title || size(title) > 120 || !description || size(description) > 3000 ||
-      !category || size(category) > 40 || !Number.isInteger(price) || price < 0 || price > 4294967295) {
-    throw new RequestProblem(400, '상품명, 설명, 가격과 카테고리를 확인해 주세요.');
+      !category || size(category) > 50 || !locationName || size(locationName) > 100 ||
+      !Number.isInteger(price) || price < 0 || price > 999999999999) {
+    throw new RequestProblem(400, '상품명, 설명, 가격, 카테고리와 거래 지역을 확인해 주세요.');
   }
 
   let { latitude = null, longitude = null, keptImageIds = [] } = data;
@@ -45,11 +45,11 @@ function parseListing(body) {
     longitude = Math.round(longitude * 1000) / 1000;
   }
   if (!Array.isArray(keptImageIds) || keptImageIds.length > maxImages ||
-      !keptImageIds.every((id) => typeof id === 'string' && imageIdPattern.test(id)) ||
+      !keptImageIds.every(isId) ||
       new Set(keptImageIds).size !== keptImageIds.length) {
     throw new RequestProblem(400, '유지할 사진을 확인해 주세요.');
   }
-  return { title, description, category, price, latitude, longitude, keptImageIds };
+  return { title, description, category, locationName, price, latitude, longitude, keptImageIds };
 }
 
 function isRaster(buffer) {
@@ -75,26 +75,28 @@ async function prepareImages(files) {
 
 
 async function replaceImages(db, productId, kept, images) {
-  const [old] = await db.execute('SELECT image_id FROM product_images WHERE product_id = ?', [productId]);
-  const existing = new Set(old.map((image) => image.image_id));
+  const [old] = await db.execute('SELECT id FROM product_images WHERE product_id = ?', [productId]);
+  const existing = new Set(old.map((image) => String(image.id)));
   if (kept.some((id) => !existing.has(id))) {
     throw new RequestProblem(409, '사진 목록이 변경됐어요. 수정 화면을 다시 열어 주세요.');
   }
   for (const id of existing) {
     if (!kept.includes(id)) {
-      await db.execute('DELETE FROM product_images WHERE image_id = ? AND product_id = ?', [id, productId]);
+      await db.execute('DELETE FROM product_images WHERE id = ? AND product_id = ?', [id, productId]);
     }
   }
   for (const [order, id] of kept.entries()) {
-    await db.execute('UPDATE product_images SET sort_order = ? WHERE image_id = ? AND product_id = ?',
+    await db.execute('UPDATE product_images SET sort_order = ? WHERE id = ? AND product_id = ?',
       [order, id, productId]);
   }
   for (const [order, image] of images.entries()) {
-    const id = randomUUID();
     await db.execute(
-      'INSERT INTO product_images (image_id, product_id, image_url, sort_order, image_data) VALUES (?, ?, ?, ?, ?)',
-      [id, productId, '/api/product-images/' + id, kept.length + order, image],
+      'INSERT INTO product_images (product_id, image_url, sort_order, image_data) VALUES (?, ?, ?, ?)',
+      [productId, '', kept.length + order, image],
     );
+    const [[{ id }]] = await db.execute('SELECT CAST(LAST_INSERT_ID() AS CHAR) AS id');
+    await db.execute('UPDATE product_images SET image_url = ? WHERE id = ?',
+      ['/api/product-images/' + id, id]);
   }
 }
 
@@ -105,7 +107,7 @@ function listing(row) {
     title: row.title,
     price: Number(row.price),
     category: row.category,
-    status: row.status,
+    status: listingStatus[row.status],
     createdAt: row.created_at,
     thumbnail: row.thumbnail ?? null,
   };
@@ -134,26 +136,26 @@ export function mountMarketplace(app, db) {
   };
 
   app.get('/api/categories', async (_req, res) => {
-    const [rows] = await db.execute('SELECT DISTINCT category FROM products WHERE category <> ? ORDER BY category', ['']);
-    res.json({ items: [...new Set([...categories, ...rows.map((row) => row.category)])] });
+    const [rows] = await db.execute('SELECT name FROM categories WHERE is_active = 1 ORDER BY sort_order, id');
+    res.json({ items: rows.map((row) => row.name) });
   });
 
   app.get('/api/products', async (req, res) => {
     const { category, before } = req.query;
-    if ((category !== undefined && (typeof category !== 'string' || size(category) > 40)) ||
+    if ((category !== undefined && (typeof category !== 'string' || size(category) > 50)) ||
         (before !== undefined && !isId(before))) {
       return res.status(400).json({ message: '상품 조회 조건을 확인해 주세요.' });
     }
-    const where = [];
+    const where = ["p.status <> 'hidden'"];
     const parameters = [];
-    if (category) { where.push('p.category = ?'); parameters.push(category); }
-    if (before) { where.push('p.product_id < ?'); parameters.push(before); }
+    if (category) { where.push('c.name = ?'); parameters.push(category); }
+    if (before) { where.push('p.id < ?'); parameters.push(before); }
     const [rows] = await db.execute(
-      `SELECT p.product_id, p.seller_id, p.title, p.price, p.category, p.status, p.created_at,
-          (SELECT image_url FROM product_images i WHERE i.product_id = p.product_id
-           ORDER BY i.sort_order, i.image_id LIMIT 1) AS thumbnail
-       FROM products p ${where.length ? 'WHERE ' + where.join(' AND ') : ''}
-       ORDER BY p.product_id DESC LIMIT 25`, parameters,
+      `SELECT p.id AS product_id, p.seller_id, p.title, p.price, c.name AS category, p.status, p.created_at,
+          (SELECT image_url FROM product_images i WHERE i.product_id = p.id
+           ORDER BY i.sort_order, i.id LIMIT 1) AS thumbnail
+       FROM products p JOIN categories c ON c.id = p.category_id WHERE ${where.join(' AND ')}
+       ORDER BY p.id DESC LIMIT 25`, parameters,
     );
     const items = rows.slice(0, 24).map(listing);
     res.json({ items, nextBefore: rows.length > 24 ? items.at(-1).productId : null });
@@ -161,29 +163,34 @@ export function mountMarketplace(app, db) {
 
   app.get('/api/products/:id', requireProductId, async (req, res) => {
     const [[row]] = await db.execute(
-      `SELECT p.*, u.nickname AS seller_name FROM products p
-       JOIN users u ON u.id = p.seller_id WHERE p.product_id = ?`,
+      `SELECT p.*, p.id AS product_id, c.name AS category, u.nickname AS seller_name FROM products p
+       JOIN categories c ON c.id = p.category_id
+       JOIN users u ON u.id = p.seller_id WHERE p.id = ? AND p.status <> 'hidden'`,
       [req.params.id],
     );
     if (!row) return res.status(404).json({ message: '상품을 찾을 수 없어요.' });
     const [images] = await db.execute(
-      'SELECT image_id, image_url FROM product_images WHERE product_id = ? ORDER BY sort_order, image_id',
+      'SELECT id, image_url FROM product_images WHERE product_id = ? ORDER BY sort_order, id',
       [req.params.id],
     );
     return res.json({
       ...listing(row),
       description: row.description,
+      locationName: row.location_name,
       sellerName: row.seller_name,
-      latitude: row.latitude === null ? null : Math.round(Number(row.latitude) * 1000) / 1000,
-      longitude: row.longitude === null ? null : Math.round(Number(row.longitude) * 1000) / 1000,
-      images: images.map((image) => ({ id: image.image_id, url: image.image_url })),
+      latitude: row.latitude == null ? null : Math.round(Number(row.latitude) * 1000) / 1000,
+      longitude: row.longitude == null ? null : Math.round(Number(row.longitude) * 1000) / 1000,
+      images: images.map((image) => ({ id: String(image.id), url: image.image_url })),
     });
   });
 
   app.get('/api/product-images/:id', async (req, res) => {
-    if (!imageIdPattern.test(req.params.id)) return res.sendStatus(404);
-    const [[image]] = await db.execute('SELECT image_data FROM product_images WHERE image_id = ?', [req.params.id]);
-    if (!image) return res.sendStatus(404);
+    if (!isId(req.params.id)) return res.sendStatus(404);
+    const [[image]] = await db.execute(
+      `SELECT i.image_data FROM product_images i JOIN products p ON p.id = i.product_id
+       WHERE i.id = ? AND p.status <> 'hidden'`, [req.params.id],
+    );
+    if (!image?.image_data) return res.sendStatus(404);
     return res.set({ 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'no-store' })
       .type('image/webp').send(image.image_data);
   });
@@ -197,34 +204,39 @@ export function mountMarketplace(app, db) {
           throw new RequestProblem(400, '상품 사진은 최대 5장까지 등록할 수 있어요.');
         }
         if (edit) {
-          const [[owner]] = await db.execute('SELECT seller_id FROM products WHERE product_id = ?', [req.params.id]);
+          const [[owner]] = await db.execute('SELECT seller_id FROM products WHERE id = ? AND status <> \'hidden\'', [req.params.id]);
           if (!owner) throw new RequestProblem(404, '상품을 찾을 수 없어요.');
           if (String(owner.seller_id) !== String(req.member.id)) {
             throw new RequestProblem(403, '작성자만 상품을 수정할 수 있어요.');
           }
         }
         const images = await prepareImages(req.files);
-        const values = [data.title, data.description, data.price, data.category, data.latitude, data.longitude];
         const productId = await transaction(db, async (connection) => {
+          const [[category]] = await connection.execute(
+            'SELECT id FROM categories WHERE name = ? AND is_active = 1', [data.category],
+          );
+          if (!category) throw new RequestProblem(400, '사용할 수 있는 카테고리를 선택해 주세요.');
+          const values = [data.title, data.description, data.price, category.id,
+            data.locationName, data.latitude, data.longitude];
           if (!edit) {
             await connection.execute(
-              `INSERT INTO products (seller_id, title, description, price, category, latitude, longitude, status)
-               VALUES (?, ?, ?, ?, ?, ?, ?, 'FOR_SALE')`, [String(req.member.id), ...values],
+              `INSERT INTO products (seller_id, title, description, price, category_id, location_name, latitude, longitude)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?)`, [String(req.member.id), ...values],
             );
             const [[{ id }]] = await connection.execute('SELECT CAST(LAST_INSERT_ID() AS CHAR) AS id');
             await replaceImages(connection, id, kept, images);
             return id;
           }
           const [[owner]] = await connection.execute(
-            'SELECT seller_id FROM products WHERE product_id = ? FOR UPDATE', [req.params.id],
+            'SELECT seller_id FROM products WHERE id = ? AND status <> \'hidden\' FOR UPDATE', [req.params.id],
           );
           if (!owner) throw new RequestProblem(404, '상품을 찾을 수 없어요.');
           if (String(owner.seller_id) !== String(req.member.id)) {
             throw new RequestProblem(403, '작성자만 상품을 수정할 수 있어요.');
           }
           await connection.execute(
-            `UPDATE products SET title = ?, description = ?, price = ?, category = ?,
-             latitude = ?, longitude = ?, updated_at = CURRENT_TIMESTAMP WHERE product_id = ?`,
+            `UPDATE products SET title = ?, description = ?, price = ?, category_id = ?, location_name = ?,
+             latitude = ?, longitude = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?`,
             [...values, req.params.id],
           );
           await replaceImages(connection, req.params.id, kept, images);
@@ -245,7 +257,7 @@ export function mountMarketplace(app, db) {
     if (before !== undefined && !isId(before)) {
       return res.status(400).json({ message: '댓글 조회 조건을 확인해 주세요.' });
     }
-    const [[product]] = await db.execute('SELECT product_id FROM products WHERE product_id = ?', [req.params.id]);
+    const [[product]] = await db.execute('SELECT id FROM products WHERE id = ? AND status <> \'hidden\'', [req.params.id]);
     if (!product) return res.status(404).json({ message: '상품을 찾을 수 없어요.' });
     const parameters = before ? [req.params.id, before] : [req.params.id];
     const [rows] = await db.execute(
@@ -267,7 +279,7 @@ export function mountMarketplace(app, db) {
     }
     const [result] = await db.execute(
       `INSERT INTO product_comments (product_id, author_id, content)
-       SELECT product_id, ?, ? FROM products WHERE product_id = ?`,
+       SELECT id, ?, ? FROM products WHERE id = ? AND status <> 'hidden'`,
       [String(req.member.id), content, req.params.id],
     );
     if (!result.affectedRows) return res.status(404).json({ message: '상품을 찾을 수 없어요.' });

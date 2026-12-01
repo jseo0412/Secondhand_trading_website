@@ -9,7 +9,7 @@ CREATE TABLE IF NOT EXISTS trades (
     CHECK (seller_id <> buyer_id),
     INDEX idx_trades_seller (seller_id, trade_id),
     INDEX idx_trades_buyer (buyer_id, trade_id),
-    FOREIGN KEY (product_id) REFERENCES products(product_id),
+    FOREIGN KEY (product_id) REFERENCES products(id),
     FOREIGN KEY (seller_id) REFERENCES users(id),
     FOREIGN KEY (buyer_id) REFERENCES users(id)
 ) ENGINE=InnoDB;

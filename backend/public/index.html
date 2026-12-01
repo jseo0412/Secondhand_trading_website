@@ -83,9 +83,10 @@
       <form id="listing-form">
         <label>상품명<input name="title" required maxlength="120"></label>
         <div class="field-row">
-          <label>가격 (원)<input name="price" type="number" min="0" max="4294967295" step="1" required></label>
+          <label>가격 (원)<input name="price" type="number" min="0" max="999999999999" step="1" required></label>
           <label>카테고리<select name="category" required></select></label>
         </div>
+        <label>거래 지역<input name="locationName" required maxlength="100" placeholder="예: 부산진구 가야동"></label>
         <label>상품 설명<textarea name="description" rows="6" required maxlength="3000"></textarea></label>
         <fieldset>
           <legend>상품 사진</legend>

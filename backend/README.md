@@ -60,8 +60,8 @@ WHERE login_id = 'demo_user';
 
 ## 주변 매물 지도 (SIR-02)
 
-1. 회원 테이블이 있는 개발 DB에 `sql/003_products_map.sql`을 적용합니다. 이미 팀에서 `products` 테이블을 쓰고 있다면 기존 스키마와 비교한 뒤 공개 좌표와 지도 조회 컬럼을 통합합니다.
-2. 앱 전용 DB 계정에 `GRANT SELECT ON cloud_market.products TO ...`로 조회 권한을 부여합니다. 테스트할 때는 판매자 회원 ID와 공개할 동네 중심 좌표가 들어 있는 상품을 사용합니다. 지도에 등록할 좌표는 공개 가능한 동네 위치로 정하며, 상세 주소나 사용자 GPS를 상품 위치로 저장하지 않습니다.
+1. 팀 상품 테이블에 `sql/006_product_media_locations.sql`을 적용해 지도 좌표를 추가합니다.
+2. 앱 전용 DB 계정에 `products`, `categories` 조회 권한을 부여합니다. 테스트할 때는 판매자 회원 ID와 공개할 동네 중심 좌표가 들어 있는 상품을 사용합니다. 지도에 등록할 좌표는 공개 가능한 동네 위치로 정하며, 상세 주소나 사용자 GPS를 상품 위치로 저장하지 않습니다.
 3. 카카오디벨로퍼스에서 **카카오맵 사용 설정**을 켜고, **JavaScript 키의 JavaScript SDK 도메인**에 테스트할 웹사이트 주소를 등록합니다. 서버의 `.env`에 `KAKAO_MAP_JS_KEY`를 추가하고 재시작합니다. [카카오 지도 Web API 가이드](https://apis.map.kakao.com/web/guide/)
 4. `/nearby.html`을 열고 **내 위치로 찾기**를 누릅니다. 브라우저가 위치 권한을 받으면 파란 점을 표시하고, 해당 위치 주변 매물을 조회합니다. 가격 마커나 목록의 매물을 선택하면 지도 위에서 요약 정보를 볼 수 있습니다. 위치 권한을 사용할 수 없으면 지도를 이동한 뒤 **이 지역에서 찾기**를 누릅니다.
 
@@ -69,9 +69,9 @@ WHERE login_id = 'demo_user';
 
 ## 메인 화면, 상품 등록·수정, 댓글 (SFR-01 · PER-01 · SFR-02)
 
-1. 새 DB에서는 `sql/001_users.sql`부터 `sql/004_product_images_comments.sql`까지 번호 순으로 적용합니다. 로그인용 DB에 001·002를 이미 적용했다면 003과 004만 확인하면 됩니다.
-2. 상품 테이블은 팀에서 공유한 `products(product_id, seller_id, title, description, price, category, status, created_at, updated_at, latitude, longitude)`를 사용합니다. 기본 거래 상태는 `FOR_SALE`입니다. 기존 RDS에 같은 이름의 테이블이 있으면 적용 전에 `SHOW CREATE TABLE products;`와 `SHOW CREATE TABLE product_images;`로 구조를 확인합니다. 이전 지도 초안의 `id`, `public_latitude`, `ON_SALE` 구조가 이미 있으면 기존 데이터를 보존하며 마이그레이션해야 합니다. `CREATE TABLE IF NOT EXISTS`로 기존 구조가 바뀌지는 않습니다.
-3. DB 관리 계정으로 앱 전용 계정에 테이블별 권한을 추가합니다. `products`는 `SELECT, INSERT, UPDATE`, `product_images`는 `SELECT, INSERT, UPDATE, DELETE`, `product_comments`는 `SELECT, INSERT` 권한이 필요합니다.
+1. 새 DB에는 `sql/001_users.sql`부터 `sql/006_product_media_locations.sql`까지 번호 순으로 적용합니다.
+2. 팀의 `products.id`, `products.category_id`, `product_images.id`를 사용하는 기존 RDS에는 상품 테이블을 다시 만들 필요가 없습니다. DB 관리 계정으로 댓글 테이블용 `004_product_images_comments.sql`, 거래 및 리뷰용 `005_trades_reviews_reputation.sql`, 좌표 및 이미지용 `006_product_media_locations.sql`을 적용합니다. 006은 기존 행을 유지하고 없는 컬럼만 추가합니다.
+3. 앱 전용 DB 계정에 `categories`는 `SELECT`, `products`는 `SELECT, INSERT, UPDATE`, `product_images`는 `SELECT, INSERT, UPDATE, DELETE`, `product_comments`는 `SELECT, INSERT` 권한이 필요합니다.
 4. `backend`에서 `npm ci` 후 서버를 실행합니다. 메인에서 카테고리를 골라 상품을 확인하고, 로그인한 뒤 **상품 등록**에서 사진을 여러 장 첨부합니다. 작성자 계정에서는 상세 화면에서 **상품 수정**을 사용할 수 있습니다. 다른 계정으로 로그인해 상세 화면 하단에서 댓글을 남길 수 있습니다.
 
 상품 사진은 JPG, PNG, WebP를 1장당 3MB 이하, 최대 5장 받습니다. 서버에서 WebP로 변환해 EXIF 정보를 제거하고 `product_images`에 이미지 주소와 함께 저장합니다. 역방향 프록시에서 전체 요청 크기가 작게 제한돼 업로드가 실패하면 이미지 업로드에 필요한 요청 크기 한도도 확인합니다.
@@ -80,7 +80,7 @@ WHERE login_id = 'demo_user';
 
 1. 001~004를 준비한 DB에 `sql/005_trades_reviews_reputation.sql`을 적용합니다.
 2. 앱 전용 DB 계정에 `trades`, `reviews`는 `SELECT, INSERT`, `reputation_analyses`는 `SELECT, INSERT, UPDATE` 권한을 추가합니다. 판매 완료 처리에는 `products`에 이미 부여한 `UPDATE`, 구매자 후보 조회에는 `product_comments`의 `SELECT`가 필요합니다.
-3. 구매자 계정으로 상품에 댓글을 남기고, 판매자 계정의 상품 상세에서 **거래 완료 처리**로 실제 구매자를 선택합니다. 한 상품의 완료 거래는 한 건입니다. 팀원이 기존 거래 기능과 합칠 때도 `trades`의 구매자·판매자 기록 생성과 상품의 `SOLD` 변경을 같은 트랜잭션으로 유지합니다.
+3. 구매자 계정으로 상품에 댓글을 남기고, 판매자 계정의 상품 상세에서 **거래 완료 처리**로 실제 구매자를 선택합니다. 한 상품의 완료 거래는 한 건입니다. 팀원이 기존 거래 기능과 합칠 때도 `trades`의 구매자·판매자 기록 생성과 상품의 `sold` 변경을 같은 트랜잭션으로 유지합니다.
 4. 두 계정에서 상단 **완료 거래**를 열고 각각 상대에게 1~5점과 리뷰를 남깁니다. 자기 평가, 참여하지 않은 거래의 리뷰, 같은 거래의 중복 리뷰는 서버에서 제한합니다.
 
 ## Gemini 판매자 AI 평판 요약 (SFR-09)
@@ -116,6 +116,6 @@ WHERE login_id = 'demo_user';
 ## 팀원 배포
 
 - `backend` 폴더의 코드를 전달합니다. Git에는 `.env.example`을 포함하고 실제 `.env`와 `node_modules`는 제외합니다.
-- AWS 담당자가 EC2에서 RDS 연결을 확인하고, RDS 관리 계정으로 두 생성 SQL을 적용합니다. EC2 앱 전용 MySQL 계정에 위의 테이블별 권한을 부여합니다. 계정의 호스트 조건은 배포 환경에 맞게 설정합니다.
+- AWS 담당자가 EC2에서 RDS 연결을 확인하고, 위 상품 등록 절차에 따라 필요한 SQL을 RDS 관리 계정으로 적용합니다. EC2 앱 전용 MySQL 계정에 위의 테이블별 권한을 부여합니다. 계정의 호스트 조건은 배포 환경에 맞게 설정합니다.
 - EC2의 `.env`에서 `DB_HOST`를 RDS 엔드포인트로, `DB_SSL_CA_FILE`을 [AWS RDS CA 번들](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/UsingWithRDS.SSL.html)의 로컬 경로로 설정합니다. 앱 전용 DB 계정 정보를 사용합니다.
 - EC2에서는 `npm ci`, `npm start`로 실행하고 EC2 내부에서 `GET /api/health`를 확인합니다. 외부 공개 시에는 HTTPS 프록시를 사용하고 회원가입·로그인 요청 빈도를 제한합니다. 운영 중에는 만료된 세션을 주기적으로 삭제합니다.
