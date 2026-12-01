@@ -45,12 +45,15 @@ export function createApp(db, authOptions = {}) {
   app.use(express.json({ limit: '8kb' }));
   app.use(express.static(fileURLToPath(new URL('./public/', import.meta.url))));
   mountAuth(app, db, { ...authOptions, verifyPassword });
+mountUserLocation(app, db, {
+  restApiKey: process.env.KAKAO_REST_API_KEY,
+});
   mountNearby(app, db, { kakaoMapKey: authOptions.kakaoMapKey });
   mountMarketplace(app, db);
   mountTrades(app, db);
   mountReputation(app, db, authOptions.reputation);
   mountAnalytics(app, db, authOptions.analytics);
-
+import { mountUserLocation } from './user-location.js';
   app.get('/api/health', async (_req, res) => {
     try {
       await db.execute('SELECT 1');
