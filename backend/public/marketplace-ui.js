@@ -201,6 +201,22 @@ async function openProduct(id, viewer) {
   if (viewer?.id === item.sellerId) {
     el('edit-link').href = '/?edit=' + encodeURIComponent(id);
     el('edit-link').hidden = false;
+    const remove = el('delete-product');
+    const status = el('delete-product-status');
+    remove.hidden = false;
+    remove.addEventListener('click', async () => {
+      if (!window.confirm('이 게시글을 삭제할까요?')) return;
+      remove.disabled = true;
+      status.hidden = true;
+      try {
+        await api('/api/products/' + encodeURIComponent(id), { method: 'DELETE', headers: writeHeaders });
+        location.assign('/');
+      } catch (error) {
+        status.textContent = error.message;
+        status.hidden = false;
+        remove.disabled = false;
+      }
+    });
     if (item.status !== 'SOLD') mountTradeCompletion(id);
   }
   showSellerReputation(item.sellerId, Boolean(viewer));

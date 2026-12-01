@@ -97,14 +97,16 @@ mountUserLocation(app, db, {
     return res.status(201).json({ loginId: normalizedLoginId, nickname: cleanNickname });
   });
 
-  app.use((error, _req, res, next) => {
+  app.use((error, req, res, next) => {
     if (res.headersSent) return next(error);
     if (error.status === 400 || error.status === 413 || error.status === 415) {
       return res.status(error.status).json({
         message: 'JSON 요청 형식과 본문 크기를 확인해 주세요.',
       });
     }
-    console.error('Request failed:', error.code ?? error.name);
+    const schemaError = ['ER_NO_SUCH_TABLE', 'ER_BAD_FIELD_ERROR'].includes(error.code);
+    const missing = schemaError ? error.sqlMessage?.match(/^(?:Unknown column|Table) '([^']+)'/)?.[1] : null;
+    console.error('Request failed:', req.method, req.route?.path ?? '', error.code ?? error.name, missing ?? '');
     return res.status(500).json({ message: '서버에서 요청을 처리하지 못했습니다.' });
   });
 

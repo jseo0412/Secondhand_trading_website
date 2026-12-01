@@ -76,6 +76,20 @@ WHERE login_id = 'demo_user';
 
 상품 사진은 JPG, PNG, WebP를 1장당 3MB 이하, 최대 5장 받습니다. 서버에서 WebP로 변환해 EXIF 정보를 제거하고 `product_images`에 이미지 주소와 함께 저장합니다. 역방향 프록시에서 전체 요청 크기가 작게 제한돼 업로드가 실패하면 이미지 업로드에 필요한 요청 크기 한도도 확인합니다.
 
+작성자는 상품 상세 화면에서 **게시글 삭제**를 할 수 있습니다. 삭제된 게시글은 상품 목록과 상세 화면에서 숨겨지며, 기존 거래·리뷰 기록은 유지됩니다.
+
+### 기존 RDS에 댓글과 평판 테이블 적용
+
+상품이 이미 등록되는 RDS에서는, DB 관리 계정으로 접속한 MySQL에서 다음 두 SQL을 실행합니다. 파일 경로는 EC2에서 저장소를 내려받은 위치에 맞춥니다.
+
+```sql
+SOURCE /path/to/checkout/backend/sql/004_product_images_comments.sql;
+SOURCE /path/to/checkout/backend/sql/005_trades_reviews_reputation.sql;
+SHOW TABLES;
+```
+
+`product_comments`, `trades`, `reviews`, `reputation_analyses`가 있는지 확인하고, 앱 전용 DB 계정에 아래의 기능별 권한을 부여합니다. 파일 번호가 같은 `005_user_locations.sql`은 동네 인증용입니다.
+
 ## 완료 거래와 상호 리뷰 (SFR-03)
 
 1. 001~004를 준비한 DB에 `sql/005_trades_reviews_reputation.sql`을 적용합니다.

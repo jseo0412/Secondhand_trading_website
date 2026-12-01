@@ -244,6 +244,16 @@ export function mountMarketplace(app, db) {
   app.post('/api/products', requireMember, imageUpload, saveListing(false));
   app.patch('/api/products/:id', requireProductId, requireMember, imageUpload, saveListing(true));
 
+  app.delete('/api/products/:id', requireProductId, requireMember, async (req, res) => {
+    const [result] = await db.execute(
+      `UPDATE products SET status = 'hidden'
+       WHERE id = ? AND seller_id = ? AND status <> 'hidden'`,
+      [req.params.id, String(req.member.id)],
+    );
+    if (!result.affectedRows) return res.status(404).json({ message: '삭제할 수 있는 상품을 찾을 수 없어요.' });
+    return res.sendStatus(204);
+  });
+
   app.get('/api/products/:id/comments', requireProductId, async (req, res) => {
     const { before } = req.query;
     if (before !== undefined && !isId(before)) {
