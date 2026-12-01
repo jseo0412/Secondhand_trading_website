@@ -7,7 +7,8 @@
     "node": ">=22"
   },
   "scripts": {
-    "start": "node --env-file-if-exists=.env server.js"
+    "start": "node --env-file-if-exists=.env server.js",
+    "backfill:locations": "node --env-file-if-exists=.env server.js --backfill-product-locations"
   },
   "dependencies": {
     "express": "^5.1.0",

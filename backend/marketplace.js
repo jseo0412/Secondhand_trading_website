@@ -121,7 +121,7 @@ function imageUpload(req, res, next) {
   });
 }
 
-export function mountMarketplace(app, db) {
+export function mountMarketplace(app, db, locateProduct = async () => null) {
   const requireMember = requireMarketWriter(db);
 
   const requireProductId = (req, res, next) => {
@@ -223,6 +223,7 @@ export function mountMarketplace(app, db) {
           }
         }
         const images = await prepareImages(req.files);
+        const coordinates = await locateProduct(data.locationName);
         const productId = await transaction(db, async (connection) => {
           const [[category]] = await connection.execute(
             'SELECT id FROM categories WHERE name = ? AND is_active = 1', [data.category],
@@ -236,11 +237,15 @@ export function mountMarketplace(app, db) {
                VALUES (?, ?, ?, ?, ?, ?)`, [String(req.member.id), ...values],
             );
             const [[{ id }]] = await connection.execute('SELECT CAST(LAST_INSERT_ID() AS CHAR) AS id');
+            if (coordinates) {
+              await connection.execute('UPDATE products SET latitude = ?, longitude = ? WHERE id = ?',
+                [coordinates.latitude, coordinates.longitude, id]);
+            }
             await replaceImages(connection, id, kept, images);
             return id;
           }
           const [[owner]] = await connection.execute(
-            'SELECT seller_id FROM products WHERE id = ? AND status <> \'hidden\' FOR UPDATE', [req.params.id],
+            'SELECT seller_id, location_name FROM products WHERE id = ? AND status <> \'hidden\' FOR UPDATE', [req.params.id],
           );
           if (!owner) throw new RequestProblem(404, '상품을 찾을 수 없어요.');
           if (String(owner.seller_id) !== String(req.member.id)) {
@@ -251,6 +256,10 @@ export function mountMarketplace(app, db) {
              updated_at = CURRENT_TIMESTAMP WHERE id = ?`,
             [...values, req.params.id],
           );
+          if (coordinates || owner.location_name !== data.locationName) {
+            await connection.execute('UPDATE products SET latitude = ?, longitude = ? WHERE id = ?',
+              [coordinates?.latitude ?? null, coordinates?.longitude ?? null, req.params.id]);
+          }
           await replaceImages(connection, req.params.id, kept, images);
           return req.params.id;
         });

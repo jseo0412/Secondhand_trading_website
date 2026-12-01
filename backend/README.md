@@ -67,6 +67,19 @@ WHERE login_id = 'demo_user';
 
 브라우저 위치 기능은 배포 사이트의 HTTPS 또는 로컬 테스트의 localhost 환경에서 사용합니다. 기본 검색 반경은 3km입니다. 메인 화면 상단의 **주변 매물 지도** 링크로도 열 수 있습니다.
 
+### 동네 이름에서 지도 핀 만들기
+
+상품 위치 조회는 EC2의 `.env`에 있는 `KAKAO_REST_API_KEY`를 사용합니다. 비어 있으면 카카오 로그인에 쓰는 REST 키인 `KAKAO_CLIENT_ID`를 사용합니다. 상품을 등록하거나 수정하면 `부산진구 개금동`처럼 구와 동이 포함된 거래 지역을 카카오 주소 검색으로 조회합니다. 공개 가능한 동네 이름이 하나로 확인될 때만 지도 좌표를 저장합니다. 번지·도로명 주소나 기기 GPS는 상품 좌표로 사용하지 않습니다.
+
+기존 매물은 `backend` 폴더에서 아래 명령으로 좌표를 확인하고 채울 수 있습니다. 006 SQL로 좌표 컬럼을 추가한 DB에서 실행하세요.
+
+```bash
+npm run backfill:locations
+npm run backfill:locations -- --apply
+```
+
+첫 명령은 저장 없이 매칭 수를 보여줍니다. 두 번째 명령은 판매 중·예약 중 상품 중 좌표가 비어 있고 동네가 확인된 것만 업데이트합니다. `unresolved`로 집계된 항목은 핀 없이 남습니다.
+
 ## 메인 화면, 상품 등록·수정, 댓글 (SFR-01 · PER-01 · SFR-02)
 
 1. 새 DB에는 `sql/001_users.sql`부터 `sql/007_favorites.sql`까지 번호 순으로 적용합니다.
@@ -109,7 +122,7 @@ SHOW TABLES;
 
 1. [Google Analytics 속성과 웹 데이터 스트림](https://support.google.com/analytics/answer/14183469?hl=ko)을 만든 뒤 측정 ID(`G-...`)를 복사합니다. GA4는 프런트엔드에서 직접 수집하므로 Google 로그인 키가 필요하지 않습니다.
 2. 웹 스트림에서 **향상된 측정**을 끕니다. 코드가 쿼리 문자열과 검색 내용이 없는 주소로 페이지 조회를 직접 보내므로, 자동 페이지 조회와 사이트 검색 이벤트를 함께 켜면 중복이나 원하지 않는 검색어 수집이 생길 수 있습니다. [수동 페이지 조회 안내](https://developers.google.com/analytics/devguides/collection/ga4/views)
-3. 서버 `.env`에 `GA4_MEASUREMENT_ID`와 GA4 보고서 화면에서 복사한 `GA4_REPORT_URL`(`https://analytics.google.com/...`)을 입력하고 재시작합니다. `ADMIN` 권한 계정으로 로그인하면 상단 **관리자 → GA4 보고서 열기**가 표시됩니다. Google 보고서 자체를 보려면 해당 GA4 속성에도 접근 권한이 있어야 합니다.
+3. 서버 `.env`에 `GA4_MEASUREMENT_ID`와 GA4 보고서 화면에서 복사한 `GA4_REPORT_URL`(`https://analytics.google.com/...`)을 입력하고 재시작합니다. `ADMIN` 권한 계정으로 로그인하면 상단 **관리자 → GA4 보고서 열기**가 표시됩니다. 팀원이 같은 보고서를 보려면 GA4의 관리 → 속성 액세스 관리에서 해당 팀원의 Google 계정에 보기 권한을 부여합니다. EC2에는 팀 프로젝트 속성의 보고서 주소를 넣습니다.
 4. Google Analytics의 실시간 보고서나 [DebugView](https://support.google.com/analytics/answer/7201382?hl=ko)에서 페이지 조회(`page_view`), 상품 상세 조회(`view_item`), 상품 등록 완료(`product_listing_created`)를 확인합니다.
 
 검색·찜 이벤트는 `public/analytics.js`에서 검색 결과 개수(`product_search`)와 찜 추가 상품 번호(`add_to_wishlist`)를 전송합니다. 실제 검색어, 사용자 정보, 리뷰·댓글 내용은 이벤트 매개변수로 사용하지 않습니다.

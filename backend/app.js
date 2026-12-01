@@ -52,7 +52,7 @@ export function createApp(db, authOptions = {}) {
   mountMemberCenter(app, db);
   mountAdminDashboard(app, db);
   mountNearby(app, db, { kakaoMapKey: authOptions.kakaoMapKey });
-  mountMarketplace(app, db);
+  mountMarketplace(app, db, authOptions.locateProduct);
   mountTrades(app, db);
   mountReputation(app, db, authOptions.reputation);
   mountAnalytics(app, db, authOptions.analytics);
