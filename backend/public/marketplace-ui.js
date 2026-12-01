@@ -219,6 +219,57 @@ async function openEditor(id, viewer) {
   const input = (name) => form.elements.namedItem(name);
   const status = el('editor-status');
   const button = el('save-listing');
+const locationButton = el('verify-location');
+const locationStatus = el('location-status');
+
+// 새 상품 등록 화면을 열 때 저장된 인증 동네를 기본값으로 불러옴
+if (!item) {
+  try {
+    const saved = await api('/api/me/location');
+    const name = saved.location?.regionName || saved.location?.region_name;
+    if (name) {
+      input('locationName').value = name;
+      locationStatus.textContent = '저장된 인증 동네: ' + name;
+    }
+  } catch {
+    // 인증된 동네가 아직 없으면 직접 입력할 수 있어요.
+  }
+}
+
+// 버튼을 누르면 현재 위치를 확인해 동네를 인증하고 입력란에 채움
+locationButton.addEventListener('click', () => {
+  if (!window.isSecureContext || !navigator.geolocation) {
+    locationStatus.textContent = 'HTTPS 주소에서 위치 권한을 허용해 주세요.';
+    return;
+  }
+
+  locationButton.disabled = true;
+  locationStatus.textContent = '현재 위치를 확인하고 있어요.';
+
+  navigator.geolocation.getCurrentPosition(async ({ coords }) => {
+    try {
+      const result = await api('/api/me/location/verify', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          latitude: coords.latitude,
+          longitude: coords.longitude,
+        }),
+      });
+
+      const name = result.location.regionName;
+      input('locationName').value = name;
+      locationStatus.textContent = '인증된 동네: ' + name;
+    } catch (error) {
+      locationStatus.textContent = error.message;
+    } finally {
+      locationButton.disabled = false;
+    }
+  }, () => {
+    locationStatus.textContent = '위치 권한을 허용했는지 확인해 주세요.';
+    locationButton.disabled = false;
+  }, { timeout: 10000, maximumAge: 60000 });
+});
   const selection = el('photos');
   let stored = item?.images ?? [];
   let newImages = [];
