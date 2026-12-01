@@ -1,6 +1,6 @@
 import multer from 'multer';
 import sharp from 'sharp';
-import { requireMarketWriter } from './auth.js';
+import { getSessionUser, requireMarketWriter } from './auth.js';
 import { isId, transaction } from './db-utils.js';
 
 export const listingStatus = { selling: 'FOR_SALE', reserved: 'RESERVED', sold: 'SOLD' };
@@ -261,15 +261,18 @@ export function mountMarketplace(app, db) {
     }
     const [[product]] = await db.execute('SELECT id FROM products WHERE id = ? AND status <> \'hidden\'', [req.params.id]);
     if (!product) return res.status(404).json({ message: '상품을 찾을 수 없어요.' });
+    res.set('Cache-Control', 'no-store');
+    const viewer = await getSessionUser(db, req);
     const parameters = before ? [req.params.id, before] : [req.params.id];
     const [rows] = await db.execute(
-      `SELECT c.comment_id, c.content, c.created_at, u.nickname
+      `SELECT c.comment_id, c.author_id, c.content, c.created_at, u.nickname
        FROM product_comments c JOIN users u ON u.id = c.author_id
        WHERE c.product_id = ? ${before ? 'AND c.comment_id < ?' : ''}
        ORDER BY c.comment_id DESC LIMIT 31`, parameters,
     );
     const items = rows.slice(0, 30).map((row) => ({
       id: String(row.comment_id), content: row.content, nickname: row.nickname, createdAt: row.created_at,
+      canEdit: Boolean(viewer && String(viewer.id) === String(row.author_id)),
     }));
     return res.json({ items, nextBefore: rows.length > 30 ? items.at(-1).id : null });
   });
@@ -286,5 +289,37 @@ export function mountMarketplace(app, db) {
     );
     if (!result.affectedRows) return res.status(404).json({ message: '상품을 찾을 수 없어요.' });
     return res.status(201).json({ message: '댓글을 등록했어요.' });
+  });
+
+  const commentPath = '/api/products/:id/comments/:commentId';
+  const visibleProduct = `EXISTS (SELECT 1 FROM products p WHERE p.id = ? AND p.status <> 'hidden')`;
+  function commentScope(req) {
+    return [req.params.commentId, req.params.id, String(req.member.id), req.params.id];
+  }
+
+  app.patch(commentPath, requireProductId, requireMember, async (req, res) => {
+    if (!isId(req.params.commentId)) return res.sendStatus(404);
+    const content = cleanText(req.body?.content);
+    if (!content || size(content) > 500) {
+      return res.status(400).json({ message: '댓글을 1~500자로 입력해 주세요.' });
+    }
+    const [result] = await db.execute(
+      `UPDATE product_comments SET content = ?
+       WHERE comment_id = ? AND product_id = ? AND author_id = ? AND ${visibleProduct}`,
+      [content, ...commentScope(req)],
+    );
+    if (!result.affectedRows) return res.status(404).json({ message: '수정할 수 있는 댓글을 찾을 수 없어요.' });
+    return res.json({ content });
+  });
+
+  app.delete(commentPath, requireProductId, requireMember, async (req, res) => {
+    if (!isId(req.params.commentId)) return res.sendStatus(404);
+    const [result] = await db.execute(
+      `DELETE FROM product_comments
+       WHERE comment_id = ? AND product_id = ? AND author_id = ? AND ${visibleProduct}`,
+      commentScope(req),
+    );
+    if (!result.affectedRows) return res.status(404).json({ message: '삭제할 수 있는 댓글을 찾을 수 없어요.' });
+    return res.sendStatus(204);
   });
 }

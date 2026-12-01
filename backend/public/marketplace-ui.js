@@ -123,6 +123,75 @@ function renderPhotos(pictures, title) {
   show(0);
 }
 
+function addCommentControls(row, body, url, announce, onRemove) {
+  const actions = document.createElement('div');
+  actions.className = 'comment-actions';
+  const edit = appendText(actions, 'button', '수정', 'secondary');
+  const remove = appendText(actions, 'button', '삭제', 'secondary');
+  edit.type = remove.type = 'button';
+
+  const form = document.createElement('form');
+  const input = document.createElement('textarea');
+  input.setAttribute('aria-label', '수정할 댓글');
+  input.maxLength = 500;
+  input.required = true;
+  input.rows = 3;
+  form.append(input);
+  const editorActions = document.createElement('div');
+  editorActions.className = 'comment-actions';
+  const save = appendText(editorActions, 'button', '저장', 'primary');
+  const cancel = appendText(editorActions, 'button', '취소', 'secondary');
+  save.type = 'submit';
+  cancel.type = 'button';
+  form.append(editorActions);
+  form.hidden = true;
+  row.append(actions, form);
+
+  function stopEditing() {
+    form.hidden = true;
+    actions.hidden = body.hidden = false;
+    edit.focus();
+  }
+
+  edit.addEventListener('click', () => {
+    input.value = body.textContent;
+    body.hidden = actions.hidden = true;
+    form.hidden = false;
+    input.focus();
+  });
+  cancel.addEventListener('click', stopEditing);
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    save.disabled = cancel.disabled = true;
+    try {
+      const { content } = await api(url, {
+        method: 'PATCH',
+        headers: { ...writeHeaders, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ content: input.value }),
+      });
+      body.textContent = content;
+      stopEditing();
+      announce('댓글을 수정했어요.');
+    } catch (error) {
+      announce(error.message);
+    } finally {
+      save.disabled = cancel.disabled = false;
+    }
+  });
+  remove.addEventListener('click', async () => {
+    if (!window.confirm('이 댓글을 삭제할까요?')) return;
+    edit.disabled = remove.disabled = true;
+    try {
+      await api(url, { method: 'DELETE', headers: writeHeaders });
+      row.remove();
+      onRemove();
+    } catch (error) {
+      announce(error.message);
+      edit.disabled = remove.disabled = false;
+    }
+  });
+}
+
 async function openComments(id, viewer) {
   const form = el('comment-form');
   const list = el('comments');
@@ -151,7 +220,15 @@ async function openComments(id, viewer) {
           const time = appendText(row, 'time', date.toLocaleString('ko-KR'), 'muted');
           time.dateTime = date.toISOString();
         }
-        appendText(row, 'p', comment.content);
+        const body = appendText(row, 'p', comment.content);
+        if (viewer && comment.canEdit) {
+          addCommentControls(row, body, endpoint + '/' + encodeURIComponent(comment.id),
+            (message) => { status.textContent = message; },
+            () => {
+              const empty = !list.childElementCount && !nextBefore;
+              status.textContent = empty ? '댓글을 삭제했어요. 아직 댓글이 없어요.' : '댓글을 삭제했어요.';
+            });
+        }
         list.append(row);
       }
       nextBefore = next;

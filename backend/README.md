@@ -71,8 +71,8 @@ WHERE login_id = 'demo_user';
 
 1. 새 DB에는 `sql/001_users.sql`부터 `sql/006_product_media_locations.sql`까지 번호 순으로 적용합니다.
 2. 팀의 `products.id`, `products.category_id`, `product_images.id`를 사용하는 기존 RDS에는 상품 테이블을 다시 만들 필요가 없습니다. DB 관리 계정으로 댓글 테이블용 `004_product_images_comments.sql`, 거래 및 리뷰용 `005_trades_reviews_reputation.sql`, 좌표 및 이미지용 `006_product_media_locations.sql`을 적용합니다. 006은 기존 행을 유지하고 없는 컬럼만 추가합니다.
-3. 앱 전용 DB 계정에 `categories`는 `SELECT`, `products`는 `SELECT, INSERT, UPDATE`, `product_images`는 `SELECT, INSERT, UPDATE, DELETE`, `product_comments`는 `SELECT, INSERT` 권한이 필요합니다.
-4. `backend`에서 `npm ci` 후 서버를 실행합니다. 메인에서 카테고리를 골라 상품을 확인하고, 로그인한 뒤 **상품 등록**에서 사진을 여러 장 첨부합니다. 작성자 계정에서는 상세 화면에서 **상품 수정**을 사용할 수 있습니다. 다른 계정으로 로그인해 상세 화면 하단에서 댓글을 남길 수 있습니다.
+3. 앱 전용 DB 계정에 `categories`는 `SELECT`, `products`는 `SELECT, INSERT, UPDATE`, `product_images`는 `SELECT, INSERT, UPDATE, DELETE`, `product_comments`는 `SELECT, INSERT, UPDATE, DELETE` 권한이 필요합니다.
+4. `backend`에서 `npm ci` 후 서버를 실행합니다. 메인에서 카테고리를 골라 상품을 확인하고, 로그인한 뒤 **상품 등록**에서 사진을 여러 장 첨부합니다. 작성자 계정에서는 상세 화면에서 **상품 수정**을 사용할 수 있습니다. 다른 계정으로 로그인해 상세 화면 하단에서 댓글을 남길 수 있습니다. 댓글 작성자는 자신의 댓글을 수정하거나 삭제할 수 있습니다.
 
 상품 사진은 JPG, PNG, WebP를 1장당 3MB 이하, 최대 5장 받습니다. 서버에서 WebP로 변환해 EXIF 정보를 제거하고 `product_images`에 이미지 주소와 함께 저장합니다. 역방향 프록시에서 전체 요청 크기가 작게 제한돼 업로드가 실패하면 이미지 업로드에 필요한 요청 크기 한도도 확인합니다.
 
