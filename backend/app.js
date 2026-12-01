@@ -9,6 +9,8 @@ import { mountTrades } from './trades.js';
 import { mountReputation } from './reputation.js';
 import { mountAnalytics } from './analytics.js';
 import { mountUserLocation } from './user-location.js';
+import { mountMemberCenter } from './member-center.js';
+import { mountAdminDashboard } from './admin-dashboard.js';
 
 const deriveKey = promisify(scrypt);
 const scryptCost = 32768;
@@ -46,9 +48,9 @@ export function createApp(db, authOptions = {}) {
   app.use(express.json({ limit: '8kb' }));
   app.use(express.static(fileURLToPath(new URL('./public/', import.meta.url))));
   mountAuth(app, db, { ...authOptions, verifyPassword });
-mountUserLocation(app, db, {
-  restApiKey: process.env.KAKAO_REST_API_KEY,
-});
+  mountUserLocation(app, db, { restApiKey: process.env.KAKAO_REST_API_KEY });
+  mountMemberCenter(app, db);
+  mountAdminDashboard(app, db);
   mountNearby(app, db, { kakaoMapKey: authOptions.kakaoMapKey });
   mountMarketplace(app, db);
   mountTrades(app, db);

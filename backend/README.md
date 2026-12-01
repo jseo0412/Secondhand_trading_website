@@ -69,7 +69,7 @@ WHERE login_id = 'demo_user';
 
 ## 메인 화면, 상품 등록·수정, 댓글 (SFR-01 · PER-01 · SFR-02)
 
-1. 새 DB에는 `sql/001_users.sql`부터 `sql/006_product_media_locations.sql`까지 번호 순으로 적용합니다.
+1. 새 DB에는 `sql/001_users.sql`부터 `sql/007_favorites.sql`까지 번호 순으로 적용합니다.
 2. 팀의 `products.id`, `products.category_id`, `product_images.id`를 사용하는 기존 RDS에는 상품 테이블을 다시 만들 필요가 없습니다. DB 관리 계정으로 댓글 테이블용 `004_product_images_comments.sql`, 거래 및 리뷰용 `005_trades_reviews_reputation.sql`, 좌표 및 이미지용 `006_product_media_locations.sql`을 적용합니다. 006은 기존 행을 유지하고 없는 컬럼만 추가합니다.
 3. 앱 전용 DB 계정에 `categories`는 `SELECT`, `products`는 `SELECT, INSERT, UPDATE`, `product_images`는 `SELECT, INSERT, UPDATE, DELETE`, `product_comments`는 `SELECT, INSERT` 권한이 필요합니다.
 4. `backend`에서 `npm ci` 후 서버를 실행합니다. 메인에서 카테고리를 골라 상품을 확인하고, 로그인한 뒤 **상품 등록**에서 사진을 여러 장 첨부합니다. 작성자 계정에서는 상세 화면에서 **상품 수정**을 사용할 수 있습니다. 다른 계정으로 로그인해 상세 화면 하단에서 댓글을 남길 수 있습니다.
@@ -98,7 +98,23 @@ WHERE login_id = 'demo_user';
 3. 서버 `.env`에 `GA4_MEASUREMENT_ID`와 GA4 보고서 화면에서 복사한 `GA4_REPORT_URL`(`https://analytics.google.com/...`)을 입력하고 재시작합니다. `ADMIN` 권한 계정으로 로그인하면 상단 **관리자 → GA4 보고서 열기**가 표시됩니다. Google 보고서 자체를 보려면 해당 GA4 속성에도 접근 권한이 있어야 합니다.
 4. Google Analytics의 실시간 보고서나 [DebugView](https://support.google.com/analytics/answer/7201382?hl=ko)에서 페이지 조회(`page_view`), 상품 상세 조회(`view_item`), 상품 등록 완료(`product_listing_created`)를 확인합니다.
 
-팀의 검색·찜 기능이 추가되면 `public/analytics.js`의 `trackProductSearch(결과수)`와 `trackWishlistAdded(String(상품번호))`를 각각 검색 결과 표시와 찜 추가가 성공한 지점에서 호출합니다. 전송 이벤트는 `product_search`, `add_to_wishlist`입니다. 실제 검색어, 사용자 정보, 리뷰·댓글 내용은 이벤트 매개변수로 사용하지 않습니다.
+검색·찜 이벤트는 `public/analytics.js`에서 검색 결과 개수(`product_search`)와 찜 추가 상품 번호(`add_to_wishlist`)를 전송합니다. 실제 검색어, 사용자 정보, 리뷰·댓글 내용은 이벤트 매개변수로 사용하지 않습니다.
+
+## 키워드 검색, 필터, 찜, 마이페이지 (PER-02 · SFR-05 · SFR-06 · SFR-08)
+
+1. 기존 RDS에는 관리자 계정으로 `sql/007_favorites.sql`을 실행합니다. 이미 `favorites` 테이블이 있으면 구조를 먼저 비교합니다. 앱 계정에는 `favorites`의 `SELECT, INSERT, DELETE`, 회원과 상품의 조회 권한이 필요합니다. 상품 상태 변경에는 `products`의 `UPDATE` 권한도 필요합니다. 예: `GRANT SELECT, INSERT, DELETE ON cloud_market.favorites TO 'cloud_market_app'@'%';`
+2. 메인 상품 목록에서 상품명·설명 키워드, 지역명, 최저/최고 가격, 상품 상태, 판매 상태를 조합해 검색할 수 있습니다. 카테고리 선택도 검색 조건과 함께 유지됩니다. 검색어는 API 요청에만 사용하며 GA4 이벤트에는 검색 결과 개수만 보냅니다.
+3. 로그인 사용자는 상품 목록이나 상세 화면에서 찜을 추가할 수 있고, `/mypage.html`에서 관심 상품을 확인·취소합니다. 마이페이지에는 내 상품, 판매·구매 거래 수, 받은 리뷰 평균·분포·최근 리뷰, 인증 동네가 표시됩니다.
+4. 마이페이지에서 판매 중 상품을 예약 또는 숨김으로 바꾸고, 예약 상품을 판매 중 또는 숨김으로 바꿀 수 있습니다. 숨긴 상품은 판매 중으로 다시 공개할 수 있습니다. 실제 거래 완료는 상품 상세의 **거래 완료 처리**에서 댓글을 남긴 구매자를 선택해 기록해야 하므로 마이페이지에서 직접 판매 완료로 바꾸지 않습니다.
+5. `ADMIN` 역할 회원은 `/admin.html`에서 전체/활성 회원, 상품 상태별 개수, 완료 거래 수, 최근 등록 상품과 설정된 GA4 보고서 링크를 확인합니다. 최초 관리자 계정의 역할은 DB 관리자가 승인한 회원에 한해 `users.role='ADMIN'`으로 지정합니다.
+
+## GPS 동네 인증 (SER-02)
+
+로그인 후 상품 등록 폼의 **현재 위치로 동네 인증** 버튼으로 인증합니다. 브라우저 위치 권한과 HTTPS가 필요합니다. 인증한 결과는 마이페이지에서 확인할 수 있습니다. 인증 기록을 저장하려면 기존 DB에 `sql/005_user_locations.sql`이 적용되어 있어야 하며, 앱 계정에는 `user_locations`의 조회·삽입·수정 권한이 필요합니다.
+
+## RDS 업데이트와 운영 서버 반영
+
+이 기능 변경 후 EC2에서는 앱을 멈추고 최신 `main` 코드를 가져와 의존성을 설치한 다음 다시 실행합니다. favorites가 없는 RDS에는 `backend/sql/007_favorites.sql`만 관리자 계정으로 적용하고, 앱 계정에 해당 테이블 권한을 추가합니다. 실제 `.env`는 Git에 올리지 않습니다. `admin.html` 통계는 DB에 누적된 실제 회원·상품·거래 데이터를 보여주며, 관리자 로그인 계정에 `ADMIN` 역할이 있어야 합니다.
 
 ## EC2와 RDS에서 팀원 테스트
 

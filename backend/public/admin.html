@@ -8,10 +8,16 @@
   <script type="module" src="/admin-ui.js"></script>
 </head>
 <body>
-  <header class="site-header"><div class="header-inner"><a class="brand" href="/">중고거래</a></div></header>
+  <header class="site-header"><div class="header-inner"><a class="brand" href="/">중고거래</a><nav class="member-nav"><a href="/mypage.html">마이페이지</a><a href="/">상품 목록</a></nav></div></header>
   <main>
     <h1>관리자</h1>
     <p id="admin-status" role="status"></p>
+    <section id="admin-summary" class="member-panel" hidden>
+      <h2>서비스 현황</h2>
+      <div id="admin-stats" class="member-grid"></div>
+      <h2>최근 등록 상품</h2>
+      <ul id="admin-products" class="admin-products"></ul>
+    </section>
     <section id="analytics-panel" class="comments" hidden>
       <h2>서비스 이용 현황</h2>
       <p>GA4에서 방문 추이, 페이지 조회와 주요 기능 이용을 확인할 수 있어요.</p>

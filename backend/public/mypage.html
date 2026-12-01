@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>마이페이지 · 중고거래</title>
+  <link rel="stylesheet" href="/marketplace.css">
+  <script type="module" src="/mypage-ui.js"></script>
+</head>
+<body>
+  <header class="site-header"><div class="header-inner"><a class="brand" href="/">중고거래</a><nav class="member-nav"><a href="/">상품 목록</a><a href="/trades.html">완료 거래</a></nav></div></header>
+  <main>
+    <h1>마이페이지</h1>
+    <p id="mypage-status" class="message" role="status">회원 정보를 불러오는 중이에요.</p>
+    <section id="mypage-content" hidden>
+      <p id="member-greeting"></p>
+      <div class="member-grid">
+        <section class="member-panel"><h2>내 상품</h2><div id="product-stats"></div><a class="primary" href="/?new=1">상품 등록</a></section>
+        <section class="member-panel"><h2>거래</h2><div id="trade-stats"></div><a href="/trades.html">완료 거래와 리뷰 보기</a></section>
+        <section class="member-panel"><h2>받은 리뷰</h2><p id="review-average" class="review-average"></p><div id="review-distribution"></div><p id="review-count"></p></section>
+      </div>
+      <section class="member-panel"><h2>인증 동네</h2><p id="member-location"></p></section>
+      <section class="member-panel"><h2>내가 올린 상품</h2><p id="my-products-status" class="message" role="status"></p><ul id="my-products" class="member-products"></ul></section>
+      <section class="member-panel"><h2>관심 상품 <span id="favorite-count"></span></h2><p id="favorites-status" class="message" role="status"></p><ul id="favorites" class="favorite-list"></ul></section>
+      <section class="member-panel"><h2>최근 받은 리뷰</h2><ul id="my-reviews" class="review-list"></ul></section>
+    </section>
+  </main>
+</body>
+</html>

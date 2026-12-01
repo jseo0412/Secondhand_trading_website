@@ -108,6 +108,8 @@ function listing(row) {
     price: Number(row.price),
     category: row.category,
     status: listingStatus[row.status],
+    condition: row.product_condition,
+    locationName: row.location_name,
     createdAt: row.created_at,
     thumbnail: row.thumbnail ?? null,
   };
@@ -141,17 +143,35 @@ export function mountMarketplace(app, db) {
   });
 
   app.get('/api/products', async (req, res) => {
-    const { category, before } = req.query;
-    if ((category !== undefined && (typeof category !== 'string' || size(category) > 50)) ||
-        (before !== undefined && !isId(before))) {
+    const { category, before, q, region, minPrice, maxPrice, condition = 'all', status = 'all' } = req.query;
+    const stringParams = [category, before, q, region, minPrice, maxPrice, condition, status];
+    if (stringParams.some((value) => value !== undefined && typeof value !== 'string') ||
+        (category !== undefined && size(category) > 50) ||
+        (before !== undefined && !isId(before)) || size(q ?? '') > 80 || size(region ?? '') > 100 ||
+        !['all', 'new', 'like_new', 'good', 'fair'].includes(condition) ||
+        !['all', 'FOR_SALE', 'RESERVED', 'SOLD'].includes(status) ||
+        (minPrice !== undefined && !/^\d{1,12}$/.test(minPrice)) ||
+        (maxPrice !== undefined && !/^\d{1,12}$/.test(maxPrice)) ||
+        (minPrice !== undefined && maxPrice !== undefined && Number(minPrice) > Number(maxPrice))) {
       return res.status(400).json({ message: '상품 조회 조건을 확인해 주세요.' });
     }
     const where = ["p.status <> 'hidden'"];
     const parameters = [];
     if (category) { where.push('c.name = ?'); parameters.push(category); }
     if (before) { where.push('p.id < ?'); parameters.push(before); }
+    if (q?.trim()) {
+      where.push('(p.title LIKE ? OR p.description LIKE ?)');
+      parameters.push('%' + q.trim() + '%', '%' + q.trim() + '%');
+    }
+    if (region?.trim()) { where.push('p.location_name LIKE ?'); parameters.push('%' + region.trim() + '%'); }
+    if (minPrice !== undefined) { where.push('p.price >= ?'); parameters.push(Number(minPrice)); }
+    if (maxPrice !== undefined) { where.push('p.price <= ?'); parameters.push(Number(maxPrice)); }
+    if (condition !== 'all') { where.push('p.product_condition = ?'); parameters.push(condition); }
+    const databaseStatus = { FOR_SALE: 'selling', RESERVED: 'reserved', SOLD: 'sold' }[status];
+    if (databaseStatus) { where.push('p.status = ?'); parameters.push(databaseStatus); }
     const [rows] = await db.execute(
-      `SELECT p.id AS product_id, p.seller_id, p.title, p.price, c.name AS category, p.status, p.created_at,
+      `SELECT p.id AS product_id, p.seller_id, p.title, p.price, c.name AS category,
+          p.product_condition, p.location_name, p.status, p.created_at,
           (SELECT image_url FROM product_images i WHERE i.product_id = p.id
            ORDER BY i.sort_order, i.id LIMIT 1) AS thumbnail
        FROM products p JOIN categories c ON c.id = p.category_id WHERE ${where.join(' AND ')}
