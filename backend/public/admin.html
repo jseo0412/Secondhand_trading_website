@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>관리자 | 중고거래</title>
+  <link rel="stylesheet" href="./products.css">
+  <script type="module" src="./admin.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/">중고거래</a>
+    <a class="current-link" href="/products.html">상품 둘러보기</a>
+    <a class="current-link" href="/mypage.html">마이페이지</a>
+    <a class="current-link" href="/admin.html" aria-current="page">관리자</a>
+  </header>
+  <main class="page">
+    <section class="intro">
+      <p class="eyebrow">서비스 현황</p>
+      <h1>관리자 페이지</h1>
+      <p>회원과 등록 상품 현황을 확인할 수 있어요.</p>
+    </section>
+    <p id="admin-message" role="status" aria-live="polite">관리자 정보를 불러오는 중이에요.</p>
+    <section id="admin-counts" class="status-summary" aria-label="서비스 현황"></section>
+    <section class="admin-recent">
+      <h2>최근 등록 상품</h2>
+      <div id="admin-products" class="my-products"></div>
+    </section>
+  </main>
+</body>
+</html>

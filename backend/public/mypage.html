@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>마이페이지 | 중고거래</title>
+  <link rel="stylesheet" href="./products.css">
+  <script type="module" src="./mypage.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/">중고거래</a>
+    <a class="current-link" href="/products.html">상품 둘러보기</a>
+    <a class="current-link" href="/favorites.html">찜 목록</a>
+    <a class="current-link" href="/mypage.html" aria-current="page">마이페이지</a>
+  </header>
+  <main class="page">
+    <section class="intro">
+      <p class="eyebrow">내 거래를 한곳에서 관리해요</p>
+      <h1 id="mypage-title">마이페이지</h1>
+      <p>내가 등록한 상품과 거래 상태를 확인할 수 있어요.</p>
+    </section>
+    <nav class="mypage-tabs" aria-label="마이페이지 메뉴">
+      <a href="/mypage.html" aria-current="page">내 상품</a>
+      <a href="/favorites.html">찜 목록</a>
+    </nav>
+    <section id="status-summary" class="status-summary" aria-label="내 상품 상태별 개수"></section>
+    <p id="mypage-message" role="status" aria-live="polite">내 상품을 불러오는 중이에요.</p>
+    <section id="my-products" class="my-products" aria-label="내가 등록한 상품"></section>
+  </main>
+</body>
+</html>

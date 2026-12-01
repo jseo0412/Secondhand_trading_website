@@ -94,3 +94,25 @@ WHERE login_id = 'demo_user';
 RDS 관리자 계정으로 sql/003_products.sql을 적용하면 categories, products, product_images 테이블과 기본 카테고리가 생성됩니다. 로그인 앱과 같은 DB를 사용하며 products.seller_id는 users.id를 참조합니다. 상품 등록 코드는 상품 상태를 products.product_condition 컬럼에 저장해야 합니다.
 
 화면을 사용하기 전에 이 SQL을 RDS에 적용하세요. 앱 전용 DB 계정에는 최소한 categories, products, product_images에 대한 SELECT 권한이 필요합니다. 상품 등록·수정 기능을 연결할 때는 products 및 product_images에 필요한 쓰기 권한도 부여합니다.
+
+## 상품 상세 및 찜하기 (SFR-04 · SFR-06)
+
+- 상품 목록의 제목을 누르면 /product.html?id=상품번호 상세 화면으로 이동합니다.
+- GET /api/products/:productId는 공개된 상품 정보와 사진 목록을 반환합니다.
+- 로그인한 사용자는 PUT /api/me/favorites/:productId로 찜하고 DELETE로 취소합니다.
+- GET /api/me/favorites는 로그인 사용자의 찜 목록을 반환합니다.
+- RDS 관리자 계정으로 sql/004_favorites.sql을 추가 적용합니다. 기존 users/products에 연결하는 favorites 테이블만 생성하며 기존 데이터는 삭제하지 않습니다.
+찜 목록 화면은 public/favorites.html이며, 상품 상세 화면은 public/product.html입니다. 찜 API는 로그인 세션을 확인합니다.
+
+## 마이페이지 및 거래 상태 (SFR-05 · SFR-07)
+
+- GET /api/me/products는 로그인한 사용자의 상품 목록과 상태별 개수를 반환합니다.
+- PATCH /api/me/products/:productId/status는 소유자만 상태를 변경할 수 있게 합니다.
+- 판매 중 상품은 예약·완료·숨김으로, 예약 상품은 판매 중·완료·숨김으로, 숨김 상품은 판매 중으로 바꿀 수 있습니다. 완료된 상품은 다시 판매 상태로 되돌릴 수 없습니다.
+- 마이페이지 화면은 public/mypage.html입니다.
+
+## 관리자 현황 화면 (SER-03)
+
+- 관리자 화면은 public/admin.html이며 GET /api/admin/summary는 관리자 세션에서만 사용할 수 있습니다.
+- RDS 관리 계정으로 팀에서 승인한 관리자 계정의 역할만 변경합니다. 예: `UPDATE cloud_market.users SET role = 'ADMIN' WHERE login_id = '관리자아이디';`
+- 일반 사용자에게 ADMIN 역할을 주지 마세요. 권한은 요청마다 DB의 사용자 역할을 확인합니다.
