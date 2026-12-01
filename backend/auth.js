@@ -18,6 +18,53 @@ function publicUser(user) {
   return { id: String(user.id), loginId: user.login_id, nickname: user.nickname };
 }
 
+export function requireAuth(db) {
+  return async function requireAuthenticatedUser(req, res, next) {
+    const session = readCookie(req, sessionCookie);
+    if (!session) {
+      return res.status(401).json({ message: '로그인이 필요합니다.' });
+    }
+
+    try {
+      const [[user]] = await db.execute(
+        'SELECT u.id, u.nickname ' +
+          'FROM auth_sessions s JOIN users u ON u.id = s.user_id ' +
+          'WHERE s.token_hash = ? AND s.expires_at > UTC_TIMESTAMP() AND u.status = ?',
+        [digest(session), 'ACTIVE'],
+      );
+      if (!user) {
+        return res.status(401).json({ message: '로그인이 필요합니다.' });
+      }
+      req.user = { id: String(user.id), nickname: user.nickname };
+      return next();
+    } catch (error) {
+      return next(error);
+    }
+  };
+}
+
+export function requireAdmin(db) {
+  return async function requireAdministrator(req, res, next) {
+    const session = readCookie(req, sessionCookie);
+    if (!session) return res.status(401).json({ message: '로그인이 필요합니다.' });
+
+    try {
+      const [[user]] = await db.execute(
+        'SELECT u.id, u.nickname, u.role ' +
+          'FROM auth_sessions s JOIN users u ON u.id = s.user_id ' +
+          'WHERE s.token_hash = ? AND s.expires_at > UTC_TIMESTAMP() AND u.status = ?',
+        [digest(session), 'ACTIVE'],
+      );
+      if (!user) return res.status(401).json({ message: '로그인이 필요합니다.' });
+      if (user.role !== 'ADMIN') return res.status(403).json({ message: '관리자 권한이 필요합니다.' });
+      req.user = { id: String(user.id), nickname: user.nickname, role: user.role };
+      return next();
+    } catch (error) {
+      return next(error);
+    }
+  };
+}
+
 async function socialUser(db, provider, { id, nickname }) {
   const [existing] = await db.execute(identityQuery, [provider, id]);
   if (existing.length) return existing[0];

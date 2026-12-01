@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>상품 상세 | 중고거래</title>
+  <link rel="stylesheet" href="./products.css">
+  <script type="module" src="./product-detail.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/">중고거래</a>
+    <a class="current-link" href="/products.html">상품 둘러보기</a>
+    <a class="current-link" href="/mypage.html">마이페이지</a>
+    <a class="current-link" href="/favorites.html">찜 목록</a>
+  </header>
+  <main class="page">
+    <p><a class="back-link" href="/products.html">← 상품 목록으로</a></p>
+    <p id="detail-message" role="status" aria-live="polite">상품을 불러오는 중이에요.</p>
+    <article id="product-detail" class="detail-layout" hidden>
+      <div id="detail-gallery" class="detail-gallery"></div>
+      <section class="detail-panel">
+        <p id="detail-category" class="eyebrow"></p>
+        <h1 id="detail-title"></h1>
+        <p id="detail-price" class="detail-price"></p>
+        <p id="detail-meta" class="detail-meta"></p>
+        <button id="favorite-button" class="favorite-button detail-favorite" type="button">♡ 찜하기</button>
+        <p id="login-note" class="login-note" hidden>찜 기능은 <a href="/">로그인</a> 후 사용할 수 있어요.</p>
+        <dl class="detail-seller">
+          <div><dt>판매자</dt><dd id="detail-seller"></dd></div>
+          <div><dt>거래 지역</dt><dd id="detail-location"></dd></div>
+        </dl>
+        <section class="description">
+          <h2>상품 설명</h2>
+          <p id="detail-description"></p>
+        </section>
+      </section>
+    </article>
+  </main>
+</body>
+</html>
