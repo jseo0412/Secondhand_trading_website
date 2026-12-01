@@ -1,0 +1,51 @@
+import { readFileSync } from 'node:fs';
+import mysql from 'mysql2/promise';
+import { createApp } from './app.js';
+import { configureProviders } from './social.js';
+
+const {
+  HOST = '127.0.0.1', PORT = '3000', DB_HOST = '127.0.0.1', DB_PORT = '3306',
+  DB_NAME = 'cloud_market', DB_USER, DB_PASSWORD, DB_SSL_CA_FILE,
+} = process.env;
+
+if (!DB_USER || !DB_PASSWORD) {
+  console.error('.env에 DB_USER와 DB_PASSWORD를 설정해 주세요.');
+  process.exit(1);
+}
+
+const pool = mysql.createPool({
+  host: DB_HOST,
+  port: Number(DB_PORT),
+  database: DB_NAME,
+  user: DB_USER,
+  password: DB_PASSWORD,
+  charset: 'utf8mb4',
+  supportBigNumbers: true,
+  bigNumberStrings: true,
+  connectionLimit: 5,
+  queueLimit: 20,
+  ssl: DB_SSL_CA_FILE ? {
+    ca: readFileSync(DB_SSL_CA_FILE),
+    rejectUnauthorized: true,
+    verifyIdentity: true,
+  } : undefined,
+});
+
+const publicUrl = new URL(process.env.APP_ORIGIN || 'http://localhost:3000');
+const server = createApp(pool, {
+  providers: configureProviders(process.env, publicUrl.origin),
+  secureCookies: publicUrl.protocol === 'https:',
+}).listen(Number(PORT), HOST, () => {
+  console.log(`Cloud Market API listening at http://${HOST}:${PORT}`);
+});
+
+for (const signal of ['SIGINT', 'SIGTERM']) {
+  process.once(signal, () => {
+    server.close(() => {
+      pool.end().catch((error) => {
+        console.error('DB pool shutdown failed:', error.code);
+        process.exitCode = 1;
+      });
+    });
+  });
+}
