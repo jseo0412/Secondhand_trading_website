@@ -134,8 +134,9 @@ GRANT SELECT, INSERT, UPDATE ON cloud_market.chat_room_reads TO 'cloud_market_ap
 
 1. [Google Analytics 속성과 웹 데이터 스트림](https://support.google.com/analytics/answer/14183469?hl=ko)을 만든 뒤 측정 ID(`G-...`)를 복사합니다. GA4는 프런트엔드에서 직접 수집하므로 Google 로그인 키가 필요하지 않습니다.
 2. 웹 스트림에서 **향상된 측정**을 끕니다. 코드가 쿼리 문자열과 검색 내용이 없는 주소로 페이지 조회를 직접 보내므로, 자동 페이지 조회와 사이트 검색 이벤트를 함께 켜면 중복이나 원하지 않는 검색어 수집이 생길 수 있습니다. [수동 페이지 조회 안내](https://developers.google.com/analytics/devguides/collection/ga4/views)
-3. 서버 `.env`에 `GA4_MEASUREMENT_ID`와 GA4 보고서 화면에서 복사한 `GA4_REPORT_URL`(`https://analytics.google.com/...`)을 입력하고 재시작합니다. `ADMIN` 권한 계정으로 로그인하면 상단 **관리자 → GA4 보고서 열기**가 표시됩니다. 팀원이 같은 보고서를 보려면 GA4의 관리 → 속성 액세스 관리에서 해당 팀원의 Google 계정에 보기 권한을 부여합니다. EC2에는 팀 프로젝트 속성의 보고서 주소를 넣습니다.
-4. Google Analytics의 실시간 보고서나 [DebugView](https://support.google.com/analytics/answer/7201382?hl=ko)에서 페이지 조회(`page_view`), 상품 상세 조회(`view_item`), 상품 등록 완료(`product_listing_created`)를 확인합니다.
+3. Google Cloud 프로젝트에 [Google Analytics Data API](https://console.cloud.google.com/apis/library/analyticsdata.googleapis.com)를 사용 설정하고, 보고서 전용 서비스 계정을 만듭니다. GA4의 **관리 → 속성 액세스 관리**에서 해당 서비스 계정의 이메일에 **보기 권한 사용자**를 부여합니다. [Google 설정 가이드](https://developers.google.com/analytics/devguides/reporting/data/v1/quickstart)
+4. 서비스 계정 JSON 키를 EC2의 저장소 밖에 보관하고 Node.js를 실행하는 계정만 읽게 합니다. EC2의 `.env`에 `GA4_MEASUREMENT_ID`(기존 `G-...`), `GA4_PROPERTY_ID`(관리 → 속성 세부정보에 나오는 숫자 ID), `GA4_CREDENTIALS_FILE`(JSON 파일의 절대 경로)을 설정하고 서버를 재시작합니다.
+5. 웹사이트의 `ADMIN` 계정으로 **관리자 → 서비스 이용 현황**을 열어 어제까지 최근 30일의 활성 사용자, 방문 세션, 페이지 조회, 화면별 조회수와 주요 이벤트를 확인합니다. 집계는 5분 동안 서버에서 재사용합니다. 태그 수집 여부는 GA4 실시간 보고서나 [DebugView](https://support.google.com/analytics/answer/7201382?hl=ko)에서 확인합니다.
 
 검색·찜 이벤트는 `public/analytics.js`에서 검색 결과 개수(`product_search`)와 찜 추가 상품 번호(`add_to_wishlist`)를 전송합니다. 실제 검색어, 사용자 정보, 리뷰·댓글 내용은 이벤트 매개변수로 사용하지 않습니다.
 
@@ -145,7 +146,7 @@ GRANT SELECT, INSERT, UPDATE ON cloud_market.chat_room_reads TO 'cloud_market_ap
 2. 메인 상품 목록에서 상품명·설명 키워드, 지역명, 최저/최고 가격, 상품 상태, 판매 상태를 조합해 검색할 수 있습니다. 카테고리 선택도 검색 조건과 함께 유지됩니다. 검색어는 API 요청에만 사용하며 GA4 이벤트에는 검색 결과 개수만 보냅니다.
 3. 로그인 사용자는 상품 목록이나 상세 화면에서 찜을 추가할 수 있고, `/mypage.html`에서 관심 상품을 확인·취소합니다. 마이페이지에는 내 상품, 판매·구매 거래 수, 받은 리뷰 평균·분포·최근 리뷰, 인증 동네가 표시됩니다.
 4. 마이페이지에서 판매 중 상품을 예약 또는 숨김으로 바꾸고, 예약 상품을 판매 중 또는 숨김으로 바꿀 수 있습니다. 숨긴 상품은 판매 중으로 다시 공개할 수 있습니다. 실제 거래 완료는 상품 상세의 **거래 완료 처리**에서 댓글을 남긴 구매자를 선택해 기록해야 하므로 마이페이지에서 직접 판매 완료로 바꾸지 않습니다.
-5. `ADMIN` 역할 회원은 `/admin.html`에서 전체/활성 회원, 상품 상태별 개수, 완료 거래 수, 최근 등록 상품과 설정된 GA4 보고서 링크를 확인합니다. 최초 관리자 계정의 역할은 DB 관리자가 승인한 회원에 한해 `users.role='ADMIN'`으로 지정합니다.
+5. `ADMIN` 역할 회원은 `/admin.html`에서 전체/활성 회원, 상품 상태별 개수, 최근 등록 상품, 최근 6개월 가입·탈퇴·거래 완료 그래프와 리뷰 별점 분포(SFR-08)를 확인합니다. 월별 집계는 UTC로 저장된 DB 시각을 한국 시간으로 바꿉니다. GA4 설정이 완료되면 같은 화면에 서비스 이용 통계(SIR-03)가 표시됩니다. 최초 관리자 계정의 역할은 DB 관리자가 승인한 회원에 한해 `users.role='ADMIN'`으로 지정합니다.
 
 ## GPS 동네 인증 (SER-02)
 

@@ -1,49 +1,161 @@
-const status = document.getElementById('admin-status');
+import { api } from './site-api.js';
 
-function stat(label, value) {
-  const card = document.createElement('section');
-  card.className = 'member-panel';
-  const heading = document.createElement('h3'); heading.textContent = label;
-  const number = document.createElement('p'); number.className = 'review-average'; number.textContent = Number(value).toLocaleString('ko-KR');
-  card.append(heading, number);
-  document.getElementById('admin-stats').append(card);
+const el = (id) => document.getElementById(id);
+const number = new Intl.NumberFormat('ko-KR');
+
+function add(parent, tag, text, className) {
+  const node = document.createElement(tag);
+  if (text !== undefined) node.textContent = text;
+  if (className) node.className = className;
+  parent.append(node);
+  return node;
 }
 
-try {
-  const summary = await fetch('/api/admin/summary');
-  const data = await summary.json();
-  if (!summary.ok) throw new Error(data.message || '관리자만 볼 수 있어요.');
-  document.getElementById('admin-summary').hidden = false;
-  stat('전체 회원', data.users.total);
-  stat('활성 회원', data.users.active);
-  stat('판매 중 상품', data.products.selling ?? 0);
-  stat('예약 중 상품', data.products.reserved ?? 0);
-  stat('거래 완료 상품', data.products.sold ?? 0);
-  stat('완료된 거래', data.completedTrades);
-  const products = document.getElementById('admin-products');
+function stat(parent, label, value) {
+  const card = add(parent, 'section', undefined, 'member-panel');
+  add(card, 'h3', label);
+  add(card, 'p', number.format(value), 'review-average');
+}
+
+function table(parent, headers, rows) {
+  const wrap = add(parent, 'div', undefined, 'admin-table-wrap');
+  const grid = add(wrap, 'table', undefined, 'admin-table');
+  const top = add(add(grid, 'thead'), 'tr');
+  for (const header of headers) add(top, 'th', header).scope = 'col';
+  const body = add(grid, 'tbody');
+  for (const [label, ...values] of rows) {
+    const row = add(body, 'tr');
+    add(row, 'th', label).scope = 'row';
+    for (const n of values) add(row, 'td', number.format(n));
+  }
+}
+
+function bars(parent, rows, unit) {
+  const max = Math.max(1, ...rows.map(({ count }) => count));
+  const list = add(parent, 'ul', undefined, 'admin-bars');
+  for (const { label, count } of rows) {
+    const row = add(list, 'li');
+    add(row, 'span', label);
+    const progress = add(row, 'progress');
+    progress.max = max;
+    progress.value = count;
+    progress.setAttribute('aria-hidden', 'true');
+    add(row, 'strong', number.format(count) + unit);
+  }
+}
+
+function svg(parent, tag, attrs, text) {
+  const child = document.createElementNS('http://www.w3.org/2000/svg', tag);
+  for (const [key, value] of Object.entries(attrs)) child.setAttribute(key, value);
+  if (text !== undefined) child.textContent = text;
+  parent.append(child);
+  return child;
+}
+
+function plot(parent, dateLabel, rows, keys, series) {
+  const graph = add(parent, 'figure', undefined, 'admin-graph');
+  const legend = add(graph, 'ul', undefined, 'admin-chart-legend');
+  for (const { label, color } of series) {
+    const item = add(legend, 'li');
+    add(item, 'span').style.backgroundColor = color;
+    item.append(label);
+  }
+  const chart = svg(add(graph, 'div', undefined, 'admin-graph-frame'), 'svg', {
+    viewBox: '0 0 560 208', 'aria-hidden': 'true',
+  });
+  const left = 52, right = 540, top = 15, bottom = 177;
+  const tick = Math.max(1, Math.ceil(Math.max(...rows.flatMap((row) => keys.map((key) => row[key]))) / 4));
+  const x = (index) => left + index * (right - left) / Math.max(rows.length - 1, 1);
+  const y = (point) => bottom - point * (bottom - top) / (tick * 4);
+  for (let i = 0; i <= 4; i++) {
+    const position = y(tick * i);
+    svg(chart, 'line', { x1: left, y1: position, x2: right, y2: position, stroke: '#e2e8e1' });
+    svg(chart, 'text', { x: left - 7, y: position + 4, 'text-anchor': 'end' }, number.format(tick * i));
+  }
+  for (const [index, row] of rows.entries()) {
+    const last = index === rows.length - 1;
+    if (rows.length > 7 && !last && (index % 7 || rows.length - index < 4)) continue;
+    svg(chart, 'text', { x: x(index), y: 198, 'text-anchor': last ? 'end' : index ? 'middle' : 'start' }, row.label);
+  }
+  for (const [index, key] of keys.entries()) {
+    const { color, dash } = series[index];
+    const points = rows.map((row, i) => `${x(i)},${y(row[key])}`).join(' ');
+    svg(chart, 'polyline', {
+      points, fill: 'none', stroke: color, 'stroke-width': 2.5, 'stroke-linecap': 'round',
+      'stroke-linejoin': 'round', ...(dash ? { 'stroke-dasharray': dash } : {}),
+    });
+    if (rows.length <= 7) {
+      rows.forEach((row, i) => svg(chart, 'circle', { cx: x(i), cy: y(row[key]), r: 3, fill: color }));
+    }
+  }
+  const values = add(graph, 'details', undefined, 'admin-chart-values');
+  add(values, 'summary', '수치 보기');
+  table(values, [dateLabel, ...series.map(({ label }) => label)], rows.map((row) => [row.date, ...keys.map((key) => row[key])]));
+}
+
+async function showSummary() {
+  const data = await api('/api/admin/summary');
+  const stats = el('admin-stats');
+  stat(stats, '전체 회원', data.users.total);
+  stat(stats, '활성 회원', data.users.active);
+  stat(stats, '판매 중 상품', data.products.selling ?? 0);
+  stat(stats, '예약 중 상품', data.products.reserved ?? 0);
+  stat(stats, '거래 완료 상품', data.products.sold ?? 0);
+  stat(stats, '완료된 거래', data.completedTrades);
+  const products = el('admin-products');
   for (const item of data.recentProducts) {
-    const row = document.createElement('li'); row.className = 'admin-product';
-    const link = document.createElement('a'); link.href = '/?product=' + encodeURIComponent(item.productId); link.textContent = item.title;
-    const detail = document.createElement('p'); detail.className = 'muted';
-    detail.textContent = `${item.seller} · ${item.category} · ${item.price.toLocaleString('ko-KR')}원 · ${item.status}`;
-    row.append(link, detail); products.append(row);
+    const row = add(products, 'li', undefined, 'admin-product');
+    add(row, 'a', item.title).href = '/?product=' + encodeURIComponent(item.productId);
+    add(row, 'p', `${item.seller} · ${item.category} · ${number.format(item.price)}원 · ${item.status}`, 'muted');
   }
   if (!data.recentProducts.length) products.textContent = '등록된 상품이 아직 없어요.';
-} catch (error) {
-  status.textContent = error.message || '관리자 현황을 열 수 없어요.';
+  el('admin-summary').hidden = false;
+  el('admin-recent').hidden = false;
 }
 
-try {
-  const response = await fetch('/api/admin/analytics');
-  const data = await response.json();
-  if (!response.ok) throw new Error(data.message);
-  document.getElementById('analytics-panel').hidden = false;
-  if (data.reportUrl) {
-    const report = document.getElementById('analytics-report');
-    report.href = data.reportUrl;
-    report.hidden = false;
+async function showCharts() {
+  const { months, ratings } = await api('/api/admin/charts');
+  el('admin-charts').hidden = false;
+  plot(el('activity-chart'), '월', months.map((point) => ({ ...point, date: point.month, label: Number(point.month.slice(5)) + '월' })),
+    ['signups', 'withdrawals', 'trades'], [
+      { label: '가입', color: '#35654d' }, { label: '탈퇴', color: '#9a4e37', dash: '7 4' },
+      { label: '거래 완료', color: '#2d5c8b', dash: '2 4' },
+    ]);
+  const ratingsNode = el('rating-chart');
+  if (!ratings.some(({ count }) => count)) add(ratingsNode, 'p', '등록된 리뷰가 아직 없어요.', 'muted');
+  bars(ratingsNode, ratings.map(({ rating, count }) => ({ label: rating + '점', count })), '건');
+}
+
+async function showAnalytics() {
+  const data = await api('/api/admin/analytics');
+  el('analytics-panel').hidden = false;
+  const status = el('analytics-status');
+  if (!data.configured) {
+    status.textContent = 'GA4 보고서 연결 설정이 필요해요.';
+    return;
   }
-  if (!data.configured || !data.reportUrl) status.textContent = 'GA4 측정 ID와 보고서 링크 설정을 확인해 주세요.';
-} catch (error) {
-  status.textContent = error.message || '서비스 이용 현황을 열 수 없어요.';
+  el('analytics-report').hidden = false;
+  const messages = [data.period.start + ' ~ ' + data.period.end];
+  if (!Object.values(data.totals).some(Boolean)) messages.push('이 기간에 집계된 방문 데이터가 없어요.');
+  if (data.thresholded) messages.push('Google에서 일부 소량의 데이터를 숨겼을 수 있어요.');
+  status.textContent = messages.join(' · ');
+  const totals = el('analytics-totals');
+  stat(totals, '활성 사용자', data.totals.activeUsers);
+  stat(totals, '방문 세션', data.totals.sessions);
+  stat(totals, '페이지 조회', data.totals.views);
+  plot(el('analytics-trend'), '날짜', data.daily.map((row) => ({ ...row, label: row.date.slice(5).replace('-', '/') })),
+    ['sessions', 'views'], [{ label: '방문 세션', color: '#35654d' }, { label: '페이지 조회', color: '#2d5c8b', dash: '7 4' }]);
+  table(el('analytics-pages'), ['화면', '조회수'], data.pages.map(({ label, count }) => [label, count]));
+  bars(el('analytics-events'), data.events, '건');
+}
+
+showSummary().catch((error) => { el('admin-status').textContent = error.message; });
+for (const [load, panel, status] of [
+  [showCharts, 'admin-charts', 'chart-status'], [showAnalytics, 'analytics-panel', 'analytics-status'],
+]) {
+  load().catch((error) => {
+    if (error.status === 401 || error.status === 403) return;
+    el(panel).hidden = false;
+    el(status).textContent = error.message;
+  });
 }

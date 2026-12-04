@@ -3,6 +3,7 @@ import mysql from 'mysql2/promise';
 import { createApp } from './app.js';
 import { configureProviders } from './social.js';
 import { createGeminiAnalyzer } from './reputation.js';
+import { createGa4Reporter } from './ga4-report.js';
 import { backfillProductLocations, createProductLocator } from './product-locations.js';
 
 const {
@@ -60,7 +61,13 @@ function startServer() {
     locateProduct,
     kakaoMapKey: process.env.KAKAO_MAP_JS_KEY?.trim(),
     reputation: { analyze: createGeminiAnalyzer(process.env.GEMINI_API_KEY, geminiModel), model: geminiModel },
-    analytics: { measurementId: process.env.GA4_MEASUREMENT_ID, reportUrl: process.env.GA4_REPORT_URL },
+    analytics: {
+      measurementId: process.env.GA4_MEASUREMENT_ID,
+      runReport: createGa4Reporter({
+        propertyId: process.env.GA4_PROPERTY_ID,
+        credentialsFile: process.env.GA4_CREDENTIALS_FILE,
+      }),
+    },
   }).listen(Number(PORT), HOST, () => {
     console.log(`Cloud Market API listening at http://${HOST}:${PORT}`);
   });
