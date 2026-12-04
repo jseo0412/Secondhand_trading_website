@@ -1,4 +1,5 @@
 import { api, sendJson, writeHeaders } from './site-api.js';
+import { maxProductImages, maxProductImageBytes, maxProductImageMB } from './photo-limits.js';
 import { trackProductCreated, trackProductDetail, trackProductSearch, trackWishlistAdded } from './analytics.js';
 import { mountTradeCompletion, showSellerReputation } from './product-extras.js';
 
@@ -320,7 +321,11 @@ async function openProduct(id, viewer) {
   el('product-name').textContent = item.title;
   el('product-meta').textContent = [item.category, statusLabel[item.status], item.locationName].filter(Boolean).join(' · ');
   el('product-price').textContent = priceText(item.price);
-  el('product-seller').textContent = '판매자 ' + item.sellerName;
+  const seller = el('product-seller');
+  const profile = document.createElement('a');
+  profile.href = '/seller.html?id=' + encodeURIComponent(item.sellerId) + '&from=' + encodeURIComponent(id);
+  profile.textContent = item.sellerName;
+  seller.replaceChildren('판매자 ', profile);
   const favoriteButton = el('product-favorite');
   const favoriteStatus = el('product-favorite-status');
   favoriteButton.hidden = !viewer || String(viewer.id) === String(item.sellerId);
@@ -497,7 +502,10 @@ locationButton.addEventListener('click', () => {
         renderPreviews();
         selection.focus();
       });
-      entry.prepend(imageElement(picture.url, (index + 1) + '번 사진 미리보기'));
+      const image = imageElement(picture.url, (index + 1) + '번 사진 미리보기');
+      image.loading = 'lazy';
+      image.decoding = 'async';
+      entry.prepend(image);
       previews.append(entry);
     }
   }
@@ -506,9 +514,9 @@ locationButton.addEventListener('click', () => {
   selection.addEventListener('change', () => {
     const files = [...selection.files];
     selection.value = '';
-    if (files.some((file) => !pictureTypes.has(file.type) || file.size > 3 * 1024 * 1024) ||
-        stored.length + newImages.length + files.length > 5) {
-      status.textContent = '사진은 JPG, PNG, WebP만 가능하며 한 장당 3MB, 최대 5장이에요.';
+    if (files.some((file) => !pictureTypes.has(file.type) || file.size > maxProductImageBytes) ||
+        stored.length + newImages.length + files.length > maxProductImages) {
+      status.textContent = `사진은 JPG, PNG, WebP만 가능하며 한 장당 ${maxProductImageMB}MB, 최대 ${maxProductImages}장이에요.`;
       return;
     }
     newImages.push(...files.map((file) => ({ file, url: URL.createObjectURL(file) })));

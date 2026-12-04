@@ -1,3 +1,4 @@
+import { publicSellerReviews } from './seller-profile.js';
 import { createHash } from 'node:crypto';
 import { requireMarketWriter } from './auth.js';
 import { isId, transaction } from './db-utils.js';
@@ -96,21 +97,21 @@ function summarize(signals, selection) {
   };
 }
 
-async function readReviews(db, sellerId) {
+async function readReviews(db, sellerId, publicOnly) {
   const [rows] = await db.execute(
     `SELECT r.review_id, r.rating, r.content, r.created_at
-     FROM reviews r JOIN trades t ON t.trade_id = r.trade_id
-     WHERE r.target_id = ? AND t.seller_id = r.target_id AND r.author_id = t.buyer_id
+     ${publicOnly ? publicSellerReviews : `FROM reviews r JOIN trades t ON t.trade_id = r.trade_id
+     WHERE r.target_id = ? AND t.seller_id = r.target_id AND r.author_id = t.buyer_id`}
      ORDER BY r.review_id DESC LIMIT ${reviewLimit}`, [sellerId],
   );
   return rows;
 }
 
-async function readCache(db, sellerId, lock = false) {
+async function readCache(db, table, sellerId, lock = false) {
   const [[cache]] = await db.execute(
     `SELECT fingerprint, status, result_json, updated_at,
             TIMESTAMPDIFF(SECOND, updated_at, UTC_TIMESTAMP()) AS age_seconds
-     FROM reputation_analyses WHERE seller_id = ?${lock ? ' FOR UPDATE' : ''}`, [sellerId],
+     FROM ${table} WHERE seller_id = ?${lock ? ' FOR UPDATE' : ''}`, [sellerId],
   );
   return cache;
 }
@@ -125,12 +126,17 @@ function cacheState(cache, fingerprint, enabled) {
 }
 
 export function mountReputation(app, db, { analyze = null, model = 'gemini-3.1-flash-lite' } = {}) {
-  function readOrRefresh(refresh) {
+  function readOrRefresh(refresh, publicOnly = false) {
+    const table = publicOnly ? 'public_reputation_analyses' : 'reputation_analyses';
     return async (req, res) => {
       const sellerId = req.params.id;
       if (!isId(sellerId)) return res.status(404).json({ message: '판매자를 찾을 수 없어요.' });
       res.set('Cache-Control', 'no-store');
-      const reviews = await readReviews(db, sellerId);
+      if (publicOnly) {
+        const [[seller]] = await db.execute("SELECT id FROM users WHERE id = ? AND status = 'ACTIVE'", [sellerId]);
+        if (!seller) return res.status(404).json({ message: '판매자를 찾을 수 없어요.' });
+      }
+      const reviews = await readReviews(db, sellerId, publicOnly);
       const base = { reviewCount: reviews.length, minimumReviews };
       if (reviews.length < minimumReviews) return res.json({ ...base, status: 'insufficient' });
       const fingerprint = createHash('sha256').update(JSON.stringify(['v1', model, reviews])).digest('hex');
@@ -140,26 +146,26 @@ export function mountReputation(app, db, { analyze = null, model = 'gemini-3.1-f
         const result = typeof cache.result_json === 'string' ? JSON.parse(cache.result_json) : cache.result_json;
         return res.json({ ...base, status, updatedAt: cache.updated_at, ...result });
       };
-      const cache = await readCache(db, sellerId);
+      const cache = await readCache(db, table, sellerId);
       if (!refresh || cacheState(cache, fingerprint, Boolean(analyze)) !== 'needs_analysis') return reply(cache);
       const claim = await transaction(db, async (connection) => {
         await connection.execute(
-          `INSERT INTO reputation_analyses (seller_id, fingerprint, review_count, status)
+          `INSERT INTO ${table} (seller_id, fingerprint, review_count, status)
            VALUES (?, ?, ?, 'FAILED') ON DUPLICATE KEY UPDATE seller_id = seller_id`,
           [sellerId, '0'.repeat(64), 0],
         );
-        const current = await readCache(connection, sellerId, true);
+        const current = await readCache(connection, table, sellerId, true);
         if (current.status === 'PENDING' && current.age_seconds < leaseSeconds) return false;
         if (cacheState(current, fingerprint, true) !== 'needs_analysis') return false;
         await connection.execute(
-          `UPDATE reputation_analyses SET fingerprint = ?, review_count = ?, status = 'PENDING',
+          `UPDATE ${table} SET fingerprint = ?, review_count = ?, status = 'PENDING',
            result_json = NULL, updated_at = UTC_TIMESTAMP() WHERE seller_id = ?`,
           [fingerprint, reviews.length, sellerId],
         );
         return true;
       });
       if (!claim) {
-        const current = await readCache(db, sellerId);
+        const current = await readCache(db, table, sellerId);
         if (current?.status === 'PENDING' && current.age_seconds < leaseSeconds) return res.json({ ...base, status: 'pending' });
         return reply(current);
       }
@@ -168,20 +174,22 @@ export function mountReputation(app, db, { analyze = null, model = 'gemini-3.1-f
         const signals = buildSignals(reviews);
         const result = summarize(signals, await analyze(signals));
         await db.execute(
-          `UPDATE reputation_analyses SET status = 'READY', result_json = ?, updated_at = UTC_TIMESTAMP()
+          `UPDATE ${table} SET status = 'READY', result_json = ?, updated_at = UTC_TIMESTAMP()
            WHERE seller_id = ? AND fingerprint = ? AND status = 'PENDING'`,
           [JSON.stringify(result), sellerId, fingerprint],
         );
       } catch (error) {
         console.error('Reputation analysis failed:', error.code ?? error.name);
         await db.execute(
-          `UPDATE reputation_analyses SET status = 'FAILED', updated_at = UTC_TIMESTAMP()
+          `UPDATE ${table} SET status = 'FAILED', updated_at = UTC_TIMESTAMP()
            WHERE seller_id = ? AND fingerprint = ? AND status = 'PENDING'`, [sellerId, fingerprint],
         );
       }
-      return reply(await readCache(db, sellerId));
+      return reply(await readCache(db, table, sellerId));
     };
   }
   app.get('/api/sellers/:id/reputation', readOrRefresh(false));
   app.post('/api/sellers/:id/reputation', requireMarketWriter(db), readOrRefresh(true));
+  app.get('/api/sellers/:id/public-reputation', readOrRefresh(false, true));
+  app.post('/api/sellers/:id/public-reputation', requireMarketWriter(db), readOrRefresh(true, true));
 }

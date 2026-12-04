@@ -12,6 +12,7 @@ import { mountUserLocation } from './user-location.js';
 import { mountMemberCenter } from './member-center.js';
 import { mountAdminDashboard } from './admin-dashboard.js';
 import { mountChat } from './chat.js';
+import { mountSellerProfile } from './seller-profile.js';
 
 const deriveKey = promisify(scrypt);
 const scryptCost = 32768;
@@ -56,6 +57,7 @@ export function createApp(db, authOptions = {}) {
   mountMarketplace(app, db, authOptions.locateProduct);
   mountTrades(app, db);
   mountChat(app, db);
+  mountSellerProfile(app, db);
   mountReputation(app, db, authOptions.reputation);
   mountAnalytics(app, db, authOptions.analytics);
   app.get('/api/health', async (_req, res) => {

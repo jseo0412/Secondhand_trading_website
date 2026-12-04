@@ -1,14 +1,16 @@
 import multer from 'multer';
 import sharp from 'sharp';
+import { mkdtemp, open, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { getSessionUser, requireMarketWriter } from './auth.js';
 import { isId, transaction } from './db-utils.js';
+import { maxProductImages as maxImages, maxProductImageMB, maxProductImageBytes } from './public/photo-limits.js';
 
 export const listingStatus = { selling: 'FOR_SALE', reserved: 'RESERVED', sold: 'SOLD' };
-const maxImages = 5;
-const maxImageBytes = 3 * 1024 * 1024;
 const upload = multer({
-  storage: multer.memoryStorage(),
-  limits: { files: maxImages, fileSize: maxImageBytes, fields: 1, fieldSize: 24 * 1024 },
+  storage: multer.diskStorage({ destination: (req, _file, done) => done(null, req.uploadDirectory) }),
+  limits: { files: maxImages, fileSize: maxProductImageBytes + 1, fields: 1, fieldSize: 24 * 1024 },
 }).array('images', maxImages);
 
 class RequestProblem extends Error {
@@ -52,10 +54,17 @@ function isRaster(buffer) {
 
 async function prepareImages(files) {
   const images = [];
-  for (const { buffer } of files) {
-    if (!isRaster(buffer)) throw new RequestProblem(400, '사진은 JPG, PNG, WebP만 등록할 수 있어요.');
+  for (const { path } of files) {
+    const header = Buffer.alloc(12);
+    const file = await open(path, 'r');
     try {
-      images.push(await sharp(buffer, { limitInputPixels: 24_000_000 })
+      await file.read(header);
+    } finally {
+      await file.close();
+    }
+    if (!isRaster(header)) throw new RequestProblem(400, '사진은 JPG, PNG, WebP만 등록할 수 있어요.');
+    try {
+      images.push(await sharp(path, { limitInputPixels: 50_000_000 })
         .autoOrient().resize(1600, 1600, { fit: 'inside', withoutEnlargement: true })
         .webp({ quality: 82 }).toBuffer());
     } catch {
@@ -107,16 +116,26 @@ function listing(row) {
   };
 }
 
-function imageUpload(req, res, next) {
+async function discardUpload(req) {
+  if (!req.uploadDirectory) return;
+  await rm(req.uploadDirectory, { recursive: true, force: true })
+    .catch((error) => console.error('Product upload cleanup failed:', error.code));
+}
+
+async function imageUpload(req, res, next) {
   if (!req.is('multipart/form-data')) {
     return res.status(415).json({ message: '상품과 사진을 양식으로 보내 주세요.' });
   }
-  return upload(req, res, (error) => {
+  req.uploadDirectory = await mkdtemp(join(tmpdir(), 'market-photos-'));
+  return upload(req, res, async (error) => {
     if (!error) return next();
+    await discardUpload(req);
+    if (res.destroyed) return;
     if (error instanceof multer.MulterError) {
       return res.status(error.code === 'LIMIT_FILE_SIZE' ? 413 : 400)
-        .json({ message: '사진은 1장당 3MB, 최대 5장까지 등록할 수 있어요.' });
+        .json({ message: `사진은 1장당 ${maxProductImageMB}MB, 최대 ${maxImages}장까지 등록할 수 있어요.` });
     }
+    if (error.code === 'ENOSPC' || error.code === 'EACCES') return next(error);
     return res.status(400).json({ message: '상품 첨부 양식을 읽을 수 없어요.' });
   });
 }
@@ -212,8 +231,11 @@ export function mountMarketplace(app, db, locateProduct = async () => null) {
       try {
         const data = parseListing(req.body);
         const kept = data.keptImageIds;
+        if (req.files.some((file) => file.size > maxProductImageBytes)) {
+          throw new RequestProblem(413, `상품 사진은 한 장당 ${maxProductImageMB}MB까지 등록할 수 있어요.`);
+        }
         if ((!edit && kept.length) || kept.length + req.files.length > maxImages) {
-          throw new RequestProblem(400, '상품 사진은 최대 5장까지 등록할 수 있어요.');
+          throw new RequestProblem(400, `상품 사진은 최대 ${maxImages}장까지 등록할 수 있어요.`);
         }
         if (edit) {
           const [[owner]] = await db.execute('SELECT seller_id FROM products WHERE id = ? AND status <> \'hidden\'', [req.params.id]);
@@ -267,6 +289,8 @@ export function mountMarketplace(app, db, locateProduct = async () => null) {
       } catch (error) {
         if (error instanceof RequestProblem) return res.status(error.status).json({ message: error.message });
         throw error;
+      } finally {
+        await discardUpload(req);
       }
     };
   }

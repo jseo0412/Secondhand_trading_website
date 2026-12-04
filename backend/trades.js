@@ -82,7 +82,7 @@ export function mountTrades(app, db) {
     const params = [me, me, me, me, me, ...(before ? [before] : [])];
     const [rows] = await db.execute(
       `SELECT t.trade_id, t.product_id, t.seller_id, t.completed_at, p.title, p.price,
-              partner.nickname AS other_name, mine.rating AS my_rating, mine.content AS my_content,
+              partner.nickname AS other_name, mine.rating AS my_rating, mine.content AS my_content, mine.is_public AS my_public,
               received.rating AS other_rating, received.content AS other_content
        FROM trades t JOIN products p ON p.id = t.product_id
        JOIN users partner ON partner.id = IF(t.seller_id = ?, t.buyer_id, t.seller_id)
@@ -95,7 +95,7 @@ export function mountTrades(app, db) {
       tradeId: String(row.trade_id), productId: String(row.product_id), title: row.title, price: Number(row.price),
       role: String(row.seller_id) === me ? 'seller' : 'buyer',
       partner: row.other_name, completedAt: row.completed_at,
-      myReview: row.my_rating === null ? null : { rating: row.my_rating, content: row.my_content },
+      myReview: row.my_rating === null ? null : { rating: row.my_rating, content: row.my_content, isPublic: Boolean(row.my_public) },
       receivedReview: row.other_rating === null ? null : { rating: row.other_rating, content: row.other_content },
     }));
     return res.json({ items, nextBefore: rows.length > 30 ? items.at(-1).tradeId : null });
@@ -120,8 +120,9 @@ export function mountTrades(app, db) {
     const targetId = authorId === sellerId ? buyerId : sellerId;
     if (authorId === targetId) return res.status(400).json({ message: '본인에 대한 리뷰는 남길 수 없어요.' });
     try {
-      await db.execute('INSERT INTO reviews (trade_id, author_id, target_id, rating, content) VALUES (?, ?, ?, ?, ?)',
-        [tradeId, authorId, targetId, rating, content]);
+      const isPublic = authorId === String(trade.buyer_id) && req.body?.isPublic === true;
+      await db.execute('INSERT INTO reviews (trade_id, author_id, target_id, rating, content, is_public) VALUES (?, ?, ?, ?, ?, ?)',
+        [tradeId, authorId, targetId, rating, content, isPublic ? 1 : 0]);
     } catch (error) {
       if (error.code === 'ER_DUP_ENTRY') return res.status(409).json({ message: '이미 이 거래에 리뷰를 남겼어요.' });
       throw error;

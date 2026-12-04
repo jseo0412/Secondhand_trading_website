@@ -103,6 +103,8 @@ legend { padding: 0 5px; font-size: 14px; font-weight: 650; }
 .trade-product { font-weight: 750; }
 .trade-card p { margin: 7px 0; overflow-wrap: anywhere; white-space: pre-wrap; }
 .review-editor label { display: grid; gap: 5px; }
+.review-editor .review-public { display: flex; align-items: center; gap: 8px; }
+.review-public input { width: auto; }
 @media (max-width: 650px) {
   .product-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .member-grid { grid-template-columns: 1fr; }

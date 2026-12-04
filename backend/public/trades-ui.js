@@ -19,21 +19,24 @@ function tradeCard(trade) {
   el('.trade-partner').textContent = (trade.role === 'seller' ? '구매자 ' : '판매자 ') + trade.partner;
   const own = el('.my-review');
   const editor = el('.review-editor');
-  renderReview(own, '리뷰 작성 완료', trade.myReview);
+  renderReview(own, trade.myReview?.isPublic ? '리뷰 작성 완료 · 공개' : '리뷰 작성 완료', trade.myReview);
   renderReview(el('.received-review'), '받은 리뷰', trade.receivedReview);
   editor.hidden = Boolean(trade.myReview);
 
   const form = editor.querySelector('form');
+  el('.review-public').hidden = trade.role !== 'buyer';
+  el('.review-public-help').hidden = trade.role !== 'buyer';
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
     const button = form.querySelector('button');
     const message = el('.trade-message');
     const rating = Number(form.elements.namedItem('rating').value);
     const content = form.elements.namedItem('content').value.trim();
+    const isPublic = trade.role === 'buyer' && form.elements.namedItem('isPublic').checked;
     button.disabled = true;
     try {
-      await api('/api/trades/' + encodeURIComponent(trade.tradeId) + '/reviews', sendJson({ rating, content }));
-      renderReview(own, '리뷰 작성 완료', { rating, content });
+      await api('/api/trades/' + encodeURIComponent(trade.tradeId) + '/reviews', sendJson({ rating, content, isPublic }));
+      renderReview(own, isPublic ? '리뷰 작성 완료 · 공개' : '리뷰 작성 완료', { rating, content });
       editor.hidden = true;
       message.textContent = '리뷰가 등록됐어요.';
     } catch (error) {

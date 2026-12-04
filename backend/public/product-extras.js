@@ -48,10 +48,11 @@ export function mountTradeCompletion(productId) {
 
 const wait = (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds));
 
-export async function showSellerReputation(sellerId, signedIn) {
+export async function showSellerReputation(sellerId, signedIn, { publicOnly = false } = {}) {
   const status = el('reputation-status');
   const panel = el('reputation-content');
-  const endpoint = '/api/sellers/' + encodeURIComponent(sellerId) + '/reputation';
+  const endpoint = '/api/sellers/' + encodeURIComponent(sellerId) + (publicOnly ? '/public-reputation' : '/reputation');
+  const reviewLabel = publicOnly ? '공개 리뷰' : '리뷰';
   try {
     let data = await api(endpoint);
     if (data.status === 'needs_analysis' && signedIn) {
@@ -64,7 +65,7 @@ export async function showSellerReputation(sellerId, signedIn) {
     }
     if (data.status !== 'ready') {
       status.textContent = {
-        insufficient: '판매자가 받은 리뷰가 ' + data.minimumReviews + '개 이상이면 분석할 수 있어요. 현재 ' + data.reviewCount + '개예요.',
+        insufficient: '판매자가 받은 ' + reviewLabel + '가 ' + data.minimumReviews + '개 이상이면 분석할 수 있어요. 현재 ' + data.reviewCount + '개예요.',
         not_configured: 'AI 평판 분석이 아직 설정되지 않았어요.',
         pending: '분석 중이에요. 잠시 뒤 다시 확인해 주세요.',
         failed: '지금은 분석을 표시할 수 없어요. 잠시 뒤 다시 확인해 주세요.',
@@ -72,7 +73,7 @@ export async function showSellerReputation(sellerId, signedIn) {
       }[data.status] ?? '평판 요약을 확인할 수 없어요.';
       return;
     }
-    status.textContent = '리뷰 ' + data.reviewCount + '개 분석 · ' + new Date(data.updatedAt).toLocaleString('ko-KR') + ' 갱신';
+    status.textContent = reviewLabel + ' ' + data.reviewCount + '개 분석 · ' + new Date(data.updatedAt).toLocaleString('ko-KR') + ' 갱신';
     if (!data.positive.length && !data.concerns.length) {
       add(panel, 'p', '반복해서 언급된 평가 항목이 아직 없어요.');
     }
