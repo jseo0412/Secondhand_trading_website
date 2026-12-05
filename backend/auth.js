@@ -18,50 +18,26 @@ function publicUser(user) {
   return { id: String(user.id), loginId: user.login_id, nickname: user.nickname };
 }
 
-export function requireAuth(db) {
-  return async function requireAuthenticatedUser(req, res, next) {
-    const session = readCookie(req, sessionCookie);
-    if (!session) {
-      return res.status(401).json({ message: '로그인이 필요합니다.' });
-    }
-
-    try {
-      const [[user]] = await db.execute(
-        'SELECT u.id, u.nickname ' +
-          'FROM auth_sessions s JOIN users u ON u.id = s.user_id ' +
-          'WHERE s.token_hash = ? AND s.expires_at > UTC_TIMESTAMP() AND u.status = ?',
-        [digest(session), 'ACTIVE'],
-      );
-      if (!user) {
-        return res.status(401).json({ message: '로그인이 필요합니다.' });
-      }
-      req.user = { id: String(user.id), nickname: user.nickname };
-      return next();
-    } catch (error) {
-      return next(error);
-    }
-  };
+export async function getSessionUser(db, req) {
+  const session = readCookie(req, sessionCookie);
+  if (!session) return null;
+  const [[user]] = await db.execute(
+    `SELECT u.id, u.login_id, u.nickname, u.role
+     FROM auth_sessions s JOIN users u ON u.id = s.user_id
+     WHERE s.token_hash = ? AND s.expires_at > UTC_TIMESTAMP() AND u.status = 'ACTIVE'`,
+    [digest(session)],
+  );
+  return user ?? null;
 }
 
-export function requireAdmin(db) {
-  return async function requireAdministrator(req, res, next) {
-    const session = readCookie(req, sessionCookie);
-    if (!session) return res.status(401).json({ message: '로그인이 필요합니다.' });
-
-    try {
-      const [[user]] = await db.execute(
-        'SELECT u.id, u.nickname, u.role ' +
-          'FROM auth_sessions s JOIN users u ON u.id = s.user_id ' +
-          'WHERE s.token_hash = ? AND s.expires_at > UTC_TIMESTAMP() AND u.status = ?',
-        [digest(session), 'ACTIVE'],
-      );
-      if (!user) return res.status(401).json({ message: '로그인이 필요합니다.' });
-      if (user.role !== 'ADMIN') return res.status(403).json({ message: '관리자 권한이 필요합니다.' });
-      req.user = { id: String(user.id), nickname: user.nickname, role: user.role };
-      return next();
-    } catch (error) {
-      return next(error);
+export function requireMarketWriter(db) {
+  return async (req, res, next) => {
+    if (req.get('X-Marketplace-Request') !== '1') {
+      return res.status(403).json({ message: '사이트에서 다시 요청해 주세요.' });
     }
+    req.member = await getSessionUser(db, req);
+    if (!req.member) return res.status(401).json({ message: '로그인이 필요해요.' });
+    next();
   };
 }
 
@@ -135,16 +111,8 @@ export function mountAuth(app, db, { verifyPassword, providers = {}, secureCooki
   });
 
   app.get('/api/me', async (req, res) => {
-    const session = readCookie(req, sessionCookie);
-    if (session) {
-      const [[user]] = await db.execute(
-        `SELECT u.id, u.login_id, u.nickname
-         FROM auth_sessions s JOIN users u ON u.id = s.user_id
-         WHERE s.token_hash = ? AND s.expires_at > UTC_TIMESTAMP() AND u.status = 'ACTIVE'`,
-        [digest(session)],
-      );
-      if (user) return res.json(publicUser(user));
-    }
+    const user = await getSessionUser(db, req);
+    if (user) return res.json({ ...publicUser(user), role: user.role });
     return res.status(401).json({ message: '로그인이 필요합니다.' });
   });
 
@@ -157,7 +125,7 @@ export function mountAuth(app, db, { verifyPassword, providers = {}, secureCooki
 
   app.get('/api/auth/social/:provider', (req, res) => {
     const { provider } = req.params;
-    if (!Object.hasOwn(providers, provider)) return res.redirect('/?auth=unavailable');
+    if (!Object.hasOwn(providers, provider)) return res.redirect('/login.html?auth=unavailable');
     const verifier = token();
     res.cookie('oauth_' + provider, verifier, { ...cookieOptions, maxAge: 10 * 60_000 });
     return res.redirect(providers[provider].authorize(digest(verifier), verifier));
@@ -165,22 +133,22 @@ export function mountAuth(app, db, { verifyPassword, providers = {}, secureCooki
 
   app.get('/api/auth/social/:provider/callback', async (req, res) => {
     const { provider } = req.params;
-    if (!Object.hasOwn(providers, provider)) return res.redirect('/?auth=unavailable');
+    if (!Object.hasOwn(providers, provider)) return res.redirect('/login.html?auth=unavailable');
     const verifier = readCookie(req, 'oauth_' + provider);
     res.clearCookie('oauth_' + provider, cookieOptions);
     const { code, state, error } = req.query;
     if (!verifier || digest(verifier) !== state || error || typeof code !== 'string' || !code) {
-      return res.redirect('/?auth=failed');
+      return res.redirect('/login.html?auth=failed');
     }
     try {
       const profile = await providers[provider].profile(code, state, verifier);
       const user = await socialUser(db, provider, profile);
-      if (user.status !== 'ACTIVE') return res.redirect('/?auth=failed');
+      if (user.status !== 'ACTIVE') return res.redirect('/login.html?auth=failed');
       await startSession(req, res, user);
       return res.redirect('/');
     } catch (failure) {
       console.error('Social login failed:', provider, failure.code ?? failure.name);
-      return res.redirect('/?auth=failed');
+      return res.redirect('/login.html?auth=failed');
     }
   });
 }

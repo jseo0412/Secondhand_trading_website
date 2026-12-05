@@ -1,0 +1,27 @@
+.profile-head { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
+.profile-name { display: flex; align-items: center; gap: 12px; min-width: 0; overflow-wrap: anywhere; }
+.profile-avatar { display: grid; place-items: center; width: 52px; height: 52px; flex: none; border-radius: 50%; background: #e5eee7; color: #365447; font-size: 22px; font-weight: 800; }
+.profile-stats { display: flex; flex-wrap: wrap; margin: 0; gap: 5px; }
+.profile-stats div { border-left: 1px solid #e0e7e0; text-align: center; padding: 2px 12px; }
+.profile-stats dt { color: #59675d; font-size: 12px; }
+.profile-stats dd { margin: 1px 0 0; font-size: 17px; font-weight: 800; }
+.profile-layout { display: grid; grid-template-columns: 1fr 1.12fr; gap: 16px; align-items: start; }
+.profile-right { display: grid; gap: 14px; }
+.profile-layout h2 { margin: 0 0 9px; }
+.profile-reputation { margin: 0; background: #f5f8f4; }
+.profile-products, .profile-reviews { list-style: none; padding: 0; margin: 0; }
+.profile-products { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.profile-products a { display: block; text-decoration: none; border: 1px solid #e3e8e2; border-radius: 8px; overflow: hidden; height: 100%; }
+.profile-products a:hover { border-color: #89a696; }
+.profile-products img, .profile-photo { display: grid; place-items: center; width: 100%; aspect-ratio: 1.6; object-fit: cover; background: #edf0eb; }
+.profile-products strong, .profile-products small { display: block; margin-inline: 9px; overflow-wrap: anywhere; }
+.profile-products strong { margin-top: 6px; }
+.profile-products small { margin-bottom: 7px; }
+.profile-reviews li { border-top: 1px solid #edf0ec; padding: 8px 0; }
+.profile-reviews strong { color: #765120; margin-right: 8px; }
+.profile-reviews p { margin: 4px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+@media (max-width: 700px) {
+  .profile-layout { grid-template-columns: minmax(0, 1fr); }
+  .profile-head { align-items: flex-start; flex-direction: column; }
+  .profile-stats div:first-child { padding-left: 0; border-left: 0; }
+}
