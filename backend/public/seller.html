@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>판매자 프로필 · 중고거래</title>
+  <link rel="icon" type="image/png" sizes="64x64" href="/site-icon.png">
+  <link rel="stylesheet" href="/site-brand.css">
+  <link rel="stylesheet" href="/marketplace.css">
+  <link rel="stylesheet" href="/seller-profile.css">
+</head>
+<body>
+  <header class="site-header"><div class="header-inner">
+    <a class="brand site-brand" href="/"><img src="/site-icon.png" alt="" width="34" height="34">중고거래</a>
+  </div></header>
+  <main>
+    <a id="profile-back" class="back" href="/">← 상품 목록</a>
+    <p id="profile-status" class="message" role="status"></p>
+    <article id="seller-profile" hidden>
+      <header class="profile-head member-panel">
+        <div class="profile-name"><span id="profile-initial" class="profile-avatar" aria-hidden="true"></span><h1 id="profile-nickname"></h1></div>
+        <dl class="profile-stats">
+          <div><dt>완료 거래</dt><dd id="profile-trades"></dd></div>
+          <div><dt>공개 리뷰 평균</dt><dd id="profile-average"></dd></div>
+          <div><dt>받은 공개 리뷰</dt><dd id="profile-review-count"></dd></div>
+        </dl>
+      </header>
+      <div class="profile-layout">
+        <section class="member-panel">
+          <h2>판매 중인 상품 <span id="profile-selling-count" class="muted"></span></h2>
+          <p id="profile-no-products" class="muted" hidden>판매 중인 상품이 없어요.</p>
+          <ul id="profile-products" class="profile-products"></ul>
+          <button id="profile-more-products" class="secondary more" hidden>상품 더 보기</button>
+        </section>
+        <div class="profile-right">
+          <section class="reputation profile-reputation" aria-labelledby="reputation-title">
+            <h2 id="reputation-title">AI 평판 요약</h2>
+            <p id="reputation-status" class="muted" role="status">평판을 불러오는 중이에요.</p>
+            <div id="reputation-content" hidden></div>
+            <p class="muted">공개 리뷰를 바탕으로 정리한 거래 참고 정보예요.</p>
+          </section>
+          <section class="member-panel">
+            <h2>받은 공개 리뷰</h2>
+            <p id="profile-no-reviews" class="muted" hidden>공개된 리뷰가 없어요.</p>
+            <ul id="profile-reviews" class="profile-reviews"></ul>
+            <button id="profile-more-reviews" class="secondary more" hidden>리뷰 더 보기</button>
+          </section>
+        </div>
+      </div>
+    </article>
+  </main>
+  <script type="module" src="/seller-ui.js"></script>
+</body>
+</html>

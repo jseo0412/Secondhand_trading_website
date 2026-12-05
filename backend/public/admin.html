@@ -1,30 +1,48 @@
 <!doctype html>
 <html lang="ko">
 <head>
+  <link rel="icon" type="image/png" sizes="64x64" href="/site-icon.png">
+  <link rel="stylesheet" href="/site-brand.css">
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>관리자 | 중고거래</title>
-  <link rel="stylesheet" href="./products.css">
-  <script type="module" src="./admin.js"></script>
+  <title>관리자 · 중고거래</title>
+  <link rel="stylesheet" href="/marketplace.css">
+  <link rel="stylesheet" href="/admin.css">
+  <script type="module" src="/admin-ui.js"></script>
 </head>
 <body>
-  <header class="topbar">
-    <a class="brand" href="/">중고거래</a>
-    <a class="current-link" href="/products.html">상품 둘러보기</a>
-    <a class="current-link" href="/mypage.html">마이페이지</a>
-    <a class="current-link" href="/admin.html" aria-current="page">관리자</a>
-  </header>
-  <main class="page">
-    <section class="intro">
-      <p class="eyebrow">서비스 현황</p>
-      <h1>관리자 페이지</h1>
-      <p>회원과 등록 상품 현황을 확인할 수 있어요.</p>
+  <header class="site-header"><div class="header-inner"><a class="brand site-brand" href="/"><img src="/site-icon.png" alt="" width="34" height="34">중고거래</a><nav class="member-nav"><a href="/mypage.html">마이페이지</a><a href="/">상품 목록</a></nav></div></header>
+  <main>
+    <h1>관리자</h1>
+    <p id="admin-status" role="status"></p>
+    <section id="admin-summary" class="member-panel" hidden>
+      <h2>서비스 현황</h2>
+      <div id="admin-stats" class="member-grid"></div>
     </section>
-    <p id="admin-message" role="status" aria-live="polite">관리자 정보를 불러오는 중이에요.</p>
-    <section id="admin-counts" class="status-summary" aria-label="서비스 현황"></section>
-    <section class="admin-recent">
+    <section id="admin-charts" class="member-panel" hidden>
+      <h2>회원·거래와 사용자 리뷰</h2>
+      <p id="chart-status" class="muted" role="status"></p>
+      <div class="admin-chart-grid">
+        <section><h3>월별 가입·탈퇴·거래 완료</h3><div id="activity-chart"></div></section>
+        <section><h3>리뷰 별점 분포</h3><div id="rating-chart"></div></section>
+      </div>
+    </section>
+    <section id="analytics-panel" class="member-panel" hidden>
+      <h2>서비스 이용 현황 · GA4</h2>
+      <p id="analytics-status" class="muted" role="status"></p>
+      <div id="analytics-report" hidden>
+        <div id="analytics-totals" class="member-grid"></div>
+        <h3>일별 방문과 페이지 조회</h3>
+        <div id="analytics-trend"></div>
+        <div class="admin-chart-grid">
+          <section><h3>화면별 페이지 조회</h3><div id="analytics-pages"></div></section>
+          <section><h3>주요 기능 이용</h3><div id="analytics-events"></div></section>
+        </div>
+      </div>
+    </section>
+    <section id="admin-recent" class="member-panel" hidden>
       <h2>최근 등록 상품</h2>
-      <div id="admin-products" class="my-products"></div>
+      <ul id="admin-products" class="admin-products"></ul>
     </section>
   </main>
 </body>

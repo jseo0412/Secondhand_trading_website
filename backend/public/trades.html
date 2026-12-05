@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <link rel="icon" type="image/png" sizes="64x64" href="/site-icon.png">
+  <link rel="stylesheet" href="/site-brand.css">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>완료 거래 · 중고거래</title>
+  <link rel="stylesheet" href="/marketplace.css">
+  <script type="module" src="/trades-ui.js"></script>
+  <script type="module" src="/analytics.js"></script>
+</head>
+<body>
+  <header class="site-header"><div class="header-inner"><a class="brand site-brand" href="/"><img src="/site-icon.png" alt="" width="34" height="34">중고거래</a><nav class="member-nav"><a href="/mypage.html">마이페이지</a><a href="/">상품 목록</a></nav></div></header>
+  <main class="editor">
+    <h1>완료 거래</h1>
+    <p id="trades-status" class="message" role="status">거래 내역을 불러오는 중이에요.</p>
+    <a id="trades-login" href="/login.html" hidden>로그인</a>
+    <ul id="trades" class="trade-list"></ul>
+    <button id="more-trades" class="secondary" type="button" hidden>이전 거래 더 보기</button>
+  </main>
+  <template id="trade-row">
+    <li class="comments trade-card">
+      <a class="trade-product" href="/"></a>
+      <p class="muted trade-partner"></p>
+      <p class="my-review"></p>
+      <p class="received-review"></p>
+      <details class="review-editor">
+        <summary>리뷰 작성</summary>
+        <form>
+          <label>별점
+            <select name="rating" required>
+              <option value="">별점 선택</option>
+              <option value="5">★★★★★ 5점</option>
+              <option value="4">★★★★ 4점</option>
+              <option value="3">★★★ 3점</option>
+              <option value="2">★★ 2점</option>
+              <option value="1">★ 1점</option>
+            </select>
+          </label>
+          <label>리뷰 내용<textarea name="content" rows="4" maxlength="1000" required></textarea></label>
+          <label class="review-public" hidden><input type="checkbox" name="isPublic"> 판매자 프로필에 별점과 리뷰 내용 공개</label>
+          <p class="muted review-public-help" hidden>공개에 동의한 리뷰는 다른 사용자도 읽을 수 있으니 연락처나 상세 주소는 쓰지 마세요.</p>
+          <button class="primary" type="submit">리뷰 등록</button>
+        </form>
+      </details>
+      <p class="trade-message message" role="status"></p>
+    </li>
+  </template>
+</body>
+</html>
